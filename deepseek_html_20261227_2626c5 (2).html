@@ -1,0 +1,3373 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<title>KE.Gaming — AI Focus</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+SC:wght@400;700;900&family=Noto+Sans+Devanagari:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    height:100%; background:#05070a;
+    font-family:'Inter','Noto Sans SC','Noto Sans Devanagari','Segoe UI',system-ui,sans-serif;
+    overflow:hidden; display:flex; justify-content:center; align-items:center;
+    color:#e6ecf3;
+  }
+  #bgCanvas { position:fixed; inset:0; width:100vw; height:100vh; z-index:0; pointer-events:none; }
+  #gameWrap {
+    position:relative; width:380px; height:680px;
+    background:#0a0e14;
+    border-radius:24px; overflow:hidden;
+    box-shadow:0 30px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.06) inset;
+    z-index:1;
+  }
+  #gameWrap.fullscreen { width:100vw; height:100vh; border-radius:0; }
+  canvas#game { display:block; width:100%; height:100%; }
+
+  #splashScreen {
+    position:absolute; inset:0;
+    background:#05070a;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:100; transition:opacity .6s ease;
+  }
+  #splashScreen.hide { opacity:0; pointer-events:none; }
+  #splashScreen h1 { font-size:44px; font-weight:900; letter-spacing:-1px; color:#38bdf8; }
+  #splashScreen p { font-size:11px; letter-spacing:5px; text-transform:uppercase; color:#5a6a7e; margin-top:6px; font-weight:700; }
+
+  #topbar {
+    position:absolute; top:0; left:0; right:0;
+    display:flex; align-items:center;
+    padding:12px 16px; pointer-events:none; z-index:5;
+    height:52px;
+  }
+  #back { font-size:20px; pointer-events:auto; cursor:pointer; color:#8b95a5; transition:color .2s; }
+  #back:hover { color:#e6ecf3; }
+
+  .top-btn {
+    position:absolute; top:10px; width:34px; height:34px; border-radius:10px;
+    background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08);
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    font-size:14px; color:#8b95a5; z-index:6;
+    transition:background .2s, color .2s;
+  }
+  .top-btn:hover { background:rgba(56,189,248,.12); color:#38bdf8; }
+  .top-btn:active { transform:scale(.92); }
+  #fullscreenBtn { right:12px; } #nightBtn { right:52px; }
+
+  #centerTimer {
+    position:absolute; top:60px; left:50%; transform:translateX(-50%);
+    font-size:36px; font-weight:900; letter-spacing:1px;
+    font-family:'JetBrains Mono', monospace;
+    color:#f8fafc; font-variant-numeric:tabular-nums;
+    z-index:7; pointer-events:none;
+    opacity:0; transition:opacity .3s ease;
+    background:rgba(10,14,20,.85);
+    padding:7px 20px; border-radius:14px;
+    border:1px solid rgba(56,189,248,.25);
+    line-height:1;
+  }
+  #centerTimer.show { opacity:1; }
+
+  #roundInfo {
+    position:absolute; top:108px; left:50%; transform:translateX(-50%);
+    font-size:10px; font-weight:800; letter-spacing:1.5px; text-transform:uppercase;
+    color:#38bdf8; z-index:7; pointer-events:none;
+    opacity:0; transition:opacity .3s ease;
+    background:rgba(10,14,20,.85); padding:5px 12px; border-radius:10px;
+    border:1px solid rgba(56,189,248,.2);
+  }
+  #roundInfo.show { opacity:1; }
+
+  #pauseBtn {
+    position:absolute; bottom:16px; left:50%; transform:translateX(-50%);
+    width:54px; height:54px; border-radius:16px;
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.1);
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    color:#e6ecf3; font-size:18px; z-index:6;
+    transition:background .2s, transform .1s;
+  }
+  #pauseBtn:hover { background:rgba(56,189,248,.14); }
+  #pauseBtn:active { transform:translateX(-50%) scale(.9); }
+
+  #mainScreen {
+    position:absolute; inset:0;
+    background:#0a0e14;
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px 16px 20px;
+    color:#e6ecf3; z-index:10;
+    overflow-y:auto; overflow-x:hidden;
+    scrollbar-width:thin; scrollbar-color:rgba(56,189,248,.3) transparent;
+  }
+  #mainScreen::-webkit-scrollbar { width:4px; }
+  #mainScreen::-webkit-scrollbar-thumb { background:rgba(56,189,248,.3); border-radius:4px; }
+  #mainScreen.theme-study { background:#0a0e14; }
+  #mainScreen.theme-sport { background:#0e0a0a; }
+  body.night #mainScreen.theme-study { background:#050810; }
+  body.night #mainScreen.theme-sport { background:#0a0505; }
+  #mainScreen.theme-pro { background:linear-gradient(170deg, #1a1408 0%, #0a0e14 100%); }
+
+  .main-settings-btn {
+    position:absolute; top:14px; right:16px;
+    width:36px; height:36px; border-radius:10px;
+    background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.09);
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    font-size:15px; color:#8b95a5; z-index:15;
+    transition:background .2s, color .2s;
+  }
+  .main-settings-btn:hover { background:rgba(56,189,248,.12); color:#38bdf8; }
+  .main-settings-btn:active { transform:scale(.92); }
+
+  .pro-banner { width:100%; max-width:340px; margin-bottom:10px; padding:11px 14px; border-radius:14px; background:#141a22; border:1px solid rgba(226,179,65,.3); display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .pro-banner .pro-icon { font-size:20px; }
+  .pro-banner .pro-text { flex:1; }
+  .pro-banner .pro-title { font-size:11px; font-weight:800; color:#e2b341; }
+  .pro-banner .pro-desc { font-size:8px; color:#8b7a4a; font-weight:500; margin-top:2px; }
+  .pro-banner .pro-price { font-size:12px; font-weight:900; color:#e2b341; background:rgba(226,179,65,.12); padding:4px 10px; border-radius:8px; font-family:'JetBrains Mono', monospace; }
+  .pro-banner.owned { background:#0f1a14; border-color:rgba(76,175,80,.4); }
+  .pro-banner.owned .pro-title, .pro-banner.owned .pro-price { color:#4caf50; }
+
+  .online-card {
+    width:100%; max-width:340px; margin-bottom:10px;
+    background:#111820; border:1px solid rgba(56,189,248,.2);
+    border-radius:14px; padding:12px 14px;
+  }
+  .online-head {
+    display:flex; justify-content:space-between; align-items:center;
+    font-size:9px; font-weight:800; letter-spacing:1.4px;
+    color:#38bdf8; text-transform:uppercase; margin-bottom:8px;
+  }
+  .online-status { color:#4caf50; font-size:10px; }
+  .online-status.off { color:#f44336; }
+  .online-body { display:flex; gap:6px; margin-bottom:8px; }
+  .online-name {
+    flex:1; padding:8px 10px; background:#0d131a;
+    border:1px solid rgba(255,255,255,.08); border-radius:8px;
+    color:#e6ecf3; font-size:11px; outline:none;
+  }
+  .online-name:focus { border-color:#38bdf8; }
+  .online-btn {
+    padding:8px 14px; background:#0ea5e9; border:none;
+    border-radius:8px; color:#fff; font-weight:800; font-size:11px;
+    cursor:pointer; white-space:nowrap;
+  }
+  .online-btn:disabled { opacity:.5; }
+  .online-list { max-height:140px; overflow-y:auto; }
+  .online-row {
+    display:flex; align-items:center; gap:8px;
+    padding:6px 0; border-bottom:1px solid rgba(255,255,255,.04);
+    font-size:11px;
+  }
+  .online-rank { width:24px; font-weight:900; color:#38bdf8; font-family:'JetBrains Mono',monospace; }
+  .online-row-name { flex:1; color:#e6ecf3; font-weight:600; }
+  .online-row-score { color:#a78bfa; font-weight:900; font-family:'JetBrains Mono',monospace; }
+  .online-row.me .online-row-name { color:#38bdf8; }
+  .online-empty { font-size:10px; color:#5a6a7e; text-align:center; padding:12px 0; }
+
+  .clock-card {
+    width:100%; max-width:340px;
+    padding:14px 16px;
+    background:#111820;
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:16px;
+    text-align:center;
+    margin-bottom:10px;
+  }
+  #bigClock { font-size:34px; font-weight:900; letter-spacing:1.5px; font-variant-numeric:tabular-nums; font-family:'JetBrains Mono', monospace; color:#f8fafc; }
+  #dateText { font-size:10px; opacity:.45; margin-top:3px; letter-spacing:.4px; }
+
+  .hero { text-align:center; margin-bottom:10px; }
+  .hero h1 { font-size:20px; font-weight:800; color:#f8fafc; }
+  .hero p { font-size:11px; opacity:.5; margin-top:3px; line-height:1.4; }
+
+  .stat-row { display:flex; gap:8px; width:100%; max-width:340px; margin-bottom:10px; }
+  .stat-box { flex:1; background:#111820; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:9px 4px; text-align:center; }
+  .stat-box .sb-label { font-size:8px; opacity:.5; letter-spacing:1.2px; font-weight:700; text-transform:uppercase; }
+  .stat-box .sb-value { font-size:16px; font-weight:900; color:#f8fafc; margin-top:2px; font-variant-numeric:tabular-nums; font-family:'JetBrains Mono', monospace; }
+
+  .goal-row { width:100%; max-width:340px; margin-bottom:10px; background:#111820; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:10px 13px; }
+  .goal-row .goal-head { display:flex; justify-content:space-between; align-items:center; font-size:10px; font-weight:700; color:#8b95a5; margin-bottom:6px; }
+  .goal-row .goal-head b { color:#38bdf8; font-weight:900; font-family:'JetBrains Mono', monospace; }
+  .goal-bar { height:6px; background:rgba(255,255,255,.05); border-radius:3px; overflow:hidden; }
+  .goal-fill { height:100%; background:linear-gradient(90deg, #38bdf8, #0ea5e9); border-radius:3px; transition:width .6s ease; }
+
+  .ai-card {
+    width:100%; max-width:340px; margin-bottom:10px;
+    padding:12px 14px;
+    background:#111820;
+    border:1px solid rgba(56,189,248,.18);
+    border-radius:14px;
+    display:flex; align-items:flex-start; gap:10px;
+  }
+  .ai-icon { font-size:20px; flex-shrink:0; }
+  .ai-text { flex:1; }
+  .ai-title { font-size:9px; font-weight:800; letter-spacing:1.4px; color:#38bdf8; text-transform:uppercase; margin-bottom:3px; display:flex; align-items:center; gap:6px; }
+  .ai-status { width:7px; height:7px; border-radius:50%; background:#4caf50; }
+  .ai-status.off { background:#f44336; }
+  .ai-msg { font-size:11px; font-weight:500; color:#cbd5e1; line-height:1.45; min-height:32px; }
+  .ai-msg.thinking { color:#8b95a5; font-style:italic; }
+  .ai-msg.error { color:#f44336; }
+
+  .mode-row { display:flex; gap:8px; margin-bottom:10px; width:100%; max-width:340px; }
+  .mode-btn { flex:1; display:flex; align-items:center; justify-content:center; gap:6px; padding:10px 6px; border-radius:12px; border:1px solid rgba(255,255,255,.07); cursor:pointer; font-weight:700; font-size:12px; background:#111820; color:#8b95a5; transition:all .2s; }
+  .mode-btn .icon { font-size:14px; }
+  .mode-btn[data-mode="calisma"].active { background:#0ea5e9; color:#fff; border-color:transparent; }
+  .mode-btn[data-mode="spor"].active { background:#f97316; color:#fff; border-color:transparent; }
+
+  .custom-row { display:flex; gap:8px; width:100%; max-width:340px; margin-bottom:10px; }
+  .custom-box { flex:1; background:#111820; border:1px solid rgba(255,255,255,.06); border-radius:12px; padding:9px 6px; text-align:center; cursor:pointer; }
+  .custom-box:active { transform:scale(.96); }
+  .custom-box .cb-label { font-size:8px; opacity:.5; letter-spacing:1px; font-weight:700; text-transform:uppercase; }
+  .custom-box .cb-value { font-size:19px; margin-top:2px; }
+
+  .session-setup {
+    width:100%; max-width:340px;
+    margin-bottom:10px;
+    padding:12px 14px;
+    background:#111820;
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:14px;
+  }
+  .session-setup .ss-head { font-size:9px; font-weight:800; letter-spacing:1.4px; color:#8b95a5; text-transform:uppercase; margin-bottom:8px; }
+  .session-setup .ss-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px; }
+  .tag-chip { padding:6px 11px; border-radius:8px; border:1px solid rgba(255,255,255,.07); background:#0d131a; color:#8b95a5; font-size:9.5px; font-weight:700; cursor:pointer; transition:all .2s; }
+  .tag-chip:hover { background:rgba(56,189,248,.08); color:#38bdf8; }
+  .tag-chip.active { background:#0ea5e9; color:#fff; border-color:transparent; }
+  .session-setup .ss-input { width:100%; padding:9px 11px; background:#0d131a; border:1px solid rgba(255,255,255,.08); border-radius:9px; color:#e6ecf3; font-size:11px; font-family:'Inter',sans-serif; outline:none; }
+  .session-setup .ss-input:focus { border-color:#38bdf8; }
+  .session-setup .ss-input::placeholder { color:#5a6a7e; }
+
+  .custom-time-card {
+    width:100%; max-width:340px;
+    margin-bottom:10px;
+    padding:12px 14px;
+    background:#111820;
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:14px;
+  }
+  .custom-time-card .ct-head { font-size:9px; font-weight:800; letter-spacing:1.4px; color:#8b95a5; text-transform:uppercase; margin-bottom:8px; }
+  .custom-time-row { display:flex; gap:8px; align-items:center; }
+  .custom-time-input { flex:1; padding:10px 12px; background:#0d131a; border:1px solid rgba(255,255,255,.08); border-radius:10px; color:#f8fafc; font-size:14px; font-weight:800; font-family:'JetBrains Mono', monospace; outline:none; text-align:center; }
+  .custom-time-input:focus { border-color:#38bdf8; }
+  .custom-time-input::placeholder { color:#5a6a7e; font-weight:500; font-size:12px; font-family:'Inter',sans-serif; }
+  .custom-time-unit { padding:10px 12px; background:#0d131a; border:1px solid rgba(255,255,255,.08); border-radius:10px; color:#e6ecf3; font-size:12px; font-weight:700; font-family:'Inter',sans-serif; outline:none; cursor:pointer; }
+  .custom-time-unit option { background:#0f141c; color:#e6ecf3; }
+  .custom-time-start { padding:10px 16px; background:#0ea5e9; border:none; border-radius:10px; color:#fff; font-size:12px; font-weight:900; font-family:'Inter',sans-serif; cursor:pointer; white-space:nowrap; }
+  .custom-time-start:active { transform:translateY(2px); }
+  .custom-time-hint { font-size:9px; color:#8b95a5; margin-top:6px; text-align:center; line-height:1.35; }
+
+  .chart-card {
+    width:100%; max-width:340px;
+    padding:12px 14px;
+    background:#111820;
+    border:1px solid rgba(255,255,255,.06);
+    border-radius:14px;
+    margin-bottom:10px;
+  }
+  .chart-card h3 { font-size:9px; font-weight:800; letter-spacing:1.4px; color:#8b95a5; text-transform:uppercase; margin-bottom:8px; }
+  .chart-tabs { display:flex; gap:5px; margin-bottom:8px; }
+  .chart-tab { flex:1; padding:6px 4px; border-radius:8px; border:1px solid rgba(255,255,255,.06); background:#0d131a; color:#8b95a5; font-size:9px; font-weight:800; letter-spacing:.4px; cursor:pointer; transition:all .2s; text-transform:uppercase; }
+  .chart-tab:hover { color:#38bdf8; }
+  .chart-tab.active { background:#0ea5e9; color:#fff; border-color:transparent; }
+  .chart-canvas-wrap { width:100%; height:110px; position:relative; }
+  #weekChart { width:100%; height:100%; display:block; }
+
+  .detail-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin-top:8px; }
+  .detail-stat { background:#0d131a; border:1px solid rgba(255,255,255,.05); border-radius:9px; padding:7px 9px; text-align:center; }
+  .detail-stat .ds-label { font-size:7.5px; color:#8b95a5; letter-spacing:.8px; font-weight:700; text-transform:uppercase; }
+  .detail-stat .ds-value { font-size:12px; font-weight:900; color:#f8fafc; font-family:'JetBrains Mono', monospace; margin-top:1px; }
+
+  #overlay {
+    position:absolute; inset:0; background:rgba(5,7,10,.96);
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    z-index:20; padding:24px; text-align:center;
+  }
+  #resultTitle { font-size:30px; font-weight:900; margin-bottom:8px; color:#f8fafc; }
+  #resultSub { font-size:13px; margin-bottom:10px; color:#94a3b8; font-weight:600; }
+  #resultAI { font-size:11px; color:#38bdf8; margin-bottom:14px; padding:10px 14px; background:rgba(56,189,248,.08); border:1px solid rgba(56,189,248,.2); border-radius:10px; max-width:290px; line-height:1.5; }
+  #resultMeta { font-size:10px; color:#8b95a5; margin-bottom:14px; line-height:1.6; }
+  .result-actions { display:flex; gap:8px; margin-bottom:10px; }
+  #shareBtn { font-size:12px; font-weight:800; padding:12px 22px; background:#7c3aed; border:none; border-radius:12px; cursor:pointer; color:#fff; }
+  #againBtn { font-size:13px; font-weight:800; padding:12px 22px; background:#0ea5e9; border:none; border-radius:12px; cursor:pointer; color:#fff; }
+  #resultImg { max-width:280px; border-radius:12px; margin-bottom:12px; display:none; }
+
+  .modal { position:absolute; inset:0; background:rgba(0,0,0,.9); display:none; align-items:center; justify-content:center; z-index:30; }
+  .modal.show { display:flex; }
+  .modal-content { background:#0f141c; border:1px solid rgba(255,255,255,.1); border-radius:20px; padding:20px; width:88%; max-width:340px; max-height:84%; overflow-y:auto; }
+  .modal-content h2 { font-size:16px; font-weight:800; color:#f8fafc; margin-bottom:14px; text-align:center; }
+  .modal-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .modal-item { background:#111820; border:1.5px solid transparent; border-radius:12px; padding:9px 3px 11px; cursor:pointer; text-align:center; position:relative; transition:all .2s; }
+  .modal-item:hover { background:#1a222c; }
+  .modal-item.selected { border-color:#38bdf8; background:rgba(56,189,248,.1); }
+  .modal-item.locked { opacity:.4; }
+  .modal-item.locked::after { content:'🔒'; position:absolute; top:2px; right:3px; font-size:10px; }
+  .modal-item .mi-icon { font-size:24px; }
+  .modal-item .mi-name { font-size:8px; font-weight:600; color:#e6ecf3; margin-top:3px; opacity:.85; }
+  .modal-close { margin-top:14px; width:100%; padding:12px; border:none; border-radius:12px; background:#0ea5e9; color:#fff; font-weight:800; font-size:12px; cursor:pointer; }
+
+  .pro-feature { display:flex; align-items:center; gap:10px; padding:9px 12px; background:rgba(226,179,65,.05); border-radius:10px; margin-bottom:6px; border:1px solid rgba(226,179,65,.15); }
+  .pro-feature .pf-icon { font-size:16px; }
+  .pro-feature .pf-text { font-size:10.5px; font-weight:700; color:#e6ecf3; text-align:left; line-height:1.4; }
+  .pro-feature .pf-text small { display:block; font-size:8px; opacity:.6; font-weight:500; color:#8b95a5; }
+  .pro-buy-btn { width:100%; margin-top:8px; padding:13px; border:none; border-radius:12px; background:#e2b341; color:#150f00; font-weight:900; font-size:13px; cursor:pointer; }
+  .pro-buy-btn:active { transform:translateY(2px); }
+  .pro-buy-btn:disabled { opacity:.5; cursor:not-allowed; }
+  .pro-status { font-size:10px; font-weight:700; text-align:center; margin-top:9px; min-height:15px; }
+
+  .setting-row { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+  .setting-row .s-label { font-size:11.5px; font-weight:700; color:#e6ecf3; display:flex; align-items:center; gap:8px; }
+  .setting-row .s-label .s-icon { font-size:15px; }
+  .slider { width:85px; height:3px; -webkit-appearance:none; background:rgba(255,255,255,.1); border-radius:2px; outline:none; }
+  .slider::-webkit-slider-thumb { -webkit-appearance:none; width:15px; height:15px; background:#38bdf8; border-radius:50%; cursor:pointer; }
+  .toggle { width:38px; height:21px; background:rgba(255,255,255,.1); border-radius:11px; position:relative; cursor:pointer; transition:background .2s; }
+  .toggle.on { background:#0ea5e9; }
+  .toggle::after { content:''; position:absolute; width:17px; height:17px; background:#fff; border-radius:50%; top:2px; left:2px; transition:left .25s; }
+  .toggle.on::after { left:19px; }
+  .lang-btn { padding:7px 11px; border-radius:8px; border:1px solid rgba(255,255,255,.08); background:#0d131a; color:#e6ecf3; font-size:10.5px; font-weight:700; cursor:pointer; }
+  .lang-btn.active { background:#0ea5e9; color:#fff; border-color:transparent; }
+  .lang-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; width:100%; }
+
+  .ai-input-wrap { width:100%; margin-top:6px; }
+  .ai-select, .ai-input { width:100%; padding:9px 11px; background:#0d131a; border:1px solid rgba(255,255,255,.09); border-radius:9px; color:#e6ecf3; font-size:11px; font-family:'Inter',sans-serif; outline:none; }
+  .ai-select option { background:#0f141c; color:#e6ecf3; }
+  .ai-hint { font-size:9px; color:#8b95a5; margin-top:4px; line-height:1.35; }
+  .ai-test-btn { width:100%; margin-top:8px; padding:9px; border:none; border-radius:9px; background:#0ea5e9; color:#fff; font-weight:800; font-size:11px; cursor:pointer; }
+  .ai-result { font-size:10px; margin-top:8px; padding:8px 10px; border-radius:8px; line-height:1.4; }
+  .ai-warn { font-size:9px; color:#f44336; margin-top:6px; line-height:1.35; padding:6px 8px; background:rgba(244,67,54,.08); border-radius:8px; border:1px solid rgba(244,67,54,.2); }
+
+  .web-warn { font-size:8px; color:#f44336; text-align:center; margin-top:6px; padding:6px 8px; background:rgba(244,67,54,.08); border-radius:8px; border:1px solid rgba(244,67,54,.15); line-height:1.4; }
+
+  body.rtl #mainScreen { direction:rtl; }
+  @media (max-width: 360px) {
+    .top-btn { width:30px; height:30px; font-size:12px; }
+    #fullscreenBtn { right:10px; } #nightBtn { right:46px; }
+    #bigClock { font-size:28px; }
+    #centerTimer { font-size:30px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<div id="gameWrap">
+  <canvas id="game"></canvas>
+
+  <div id="splashScreen">
+    <h1>KE.Gaming</h1>
+    <p>AI Focus</p>
+  </div>
+
+  <div id="topbar"><span id="back">←</span></div>
+  <button class="top-btn" id="nightBtn" title="Gece Modu">🌙</button>
+  <button class="top-btn" id="fullscreenBtn" title="Tam Ekran">⛶</button>
+  <button id="pauseBtn">⏸</button>
+
+  <div id="centerTimer">0:00</div>
+  <div id="roundInfo"></div>
+
+  <div id="mainScreen" class="theme-study">
+    <button class="main-settings-btn" id="mainSettingsBtn" title="Ayarlar">⚙️</button>
+
+    <div class="pro-banner" id="proBanner">
+      <div class="pro-icon">💎</div>
+      <div class="pro-text">
+        <div class="pro-title" id="proTitle">PRO MOD'A YÜKSELT</div>
+        <div class="pro-desc" id="proDesc">Tüm karakterler, yiyecekler ve eklentiler</div>
+      </div>
+      <div class="pro-price" id="proPrice">$3</div>
+    </div>
+
+    <div class="online-card" id="onlineCard">
+      <div class="online-head">
+        <span id="onlineTitle">🌍 ONLINE LİDERLİK TABLOSU</span>
+        <span class="online-status" id="onlineStatus">●</span>
+      </div>
+      <div class="online-body">
+        <input type="text" class="online-name" id="onlineName" placeholder="Adını gir..." maxlength="20">
+        <button class="online-btn" id="onlineSubmit" data-i18n="onlineSubmit">Skorunu Gönder</button>
+      </div>
+      <div class="online-list" id="onlineList">
+        <div class="online-empty">Henüz skor yok. İlk sen ol!</div>
+      </div>
+    </div>
+
+    <div class="clock-card">
+      <div id="bigClock">00:00:00</div>
+      <div id="dateText"></div>
+    </div>
+
+    <div class="hero">
+      <h1 id="heroTitle">Odaklan ve Öğren</h1>
+      <p id="heroDesc">Pomodoro tarzı çalışma süreleriyle derin odaklan.</p>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat-box"><div class="sb-label" id="lblStreak">SERİ</div><div class="sb-value" id="streakVal">0</div></div>
+      <div class="stat-box"><div class="sb-label" id="lblLevel">SEVİYE</div><div class="sb-value" id="levelVal">1</div></div>
+      <div class="stat-box"><div class="sb-label" id="lblShield">KALKAN</div><div class="sb-value" id="shieldVal">0</div></div>
+    </div>
+
+    <div class="goal-row">
+      <div class="goal-head">
+        <span id="lblGoal">GÜNLÜK HEDEF</span>
+        <b id="goalVal">0 / 25 dk</b>
+      </div>
+      <div class="goal-bar"><div class="goal-fill" id="goalFill" style="width:0%"></div></div>
+    </div>
+
+    <div class="ai-card">
+      <div class="ai-icon">🤖</div>
+      <div class="ai-text">
+        <div class="ai-title">
+          <span>AI KOÇ</span>
+          <span class="ai-status off" id="aiStatusDot"></span>
+        </div>
+        <div class="ai-msg" id="aiMsg">AI kapalı. Kural tabanlı koç aktif.</div>
+      </div>
+    </div>
+
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="calisma"><span class="icon">📚</span><span class="label" id="modeStudyLabel">Çalışma</span></button>
+      <button class="mode-btn" data-mode="spor"><span class="icon">🏋️</span><span class="label" id="modeSportLabel">Spor</span></button>
+    </div>
+
+    <div class="custom-row">
+      <div class="custom-box" id="characterBox"><div class="cb-label" id="lblCharacter">KARAKTER</div><div class="cb-value" id="characterValue">🐰</div></div>
+      <div class="custom-box" id="foodBox"><div class="cb-label" id="lblFood">YİYECEK</div><div class="cb-value" id="foodValue">🥕</div></div>
+    </div>
+
+    <div class="session-setup">
+      <div class="ss-head">🎯 SEANS KURULUMU</div>
+      <div class="ss-row" id="tagRow"></div>
+      <input type="text" class="ss-input" id="sessionNote" placeholder="Bu seansta ne yapacaksın? (tek cümle)" maxlength="80">
+    </div>
+
+    <div class="custom-time-card">
+      <div class="ct-head">⏱️ ÖZEL SÜRE YAZ</div>
+      <div class="custom-time-row">
+        <input type="number" class="custom-time-input" id="customTimeInput" placeholder="Süre" min="1" max="999">
+        <select class="custom-time-unit" id="customTimeUnit">
+          <option value="sn">sn</option>
+          <option value="dk" selected>dk</option>
+        </select>
+        <button class="custom-time-start" id="customTimeStart">Başlat</button>
+      </div>
+      <div class="custom-time-hint" id="customTimeHint">İstediğin süreyi yaz, hemen başlasın. (Pro: 999, ücretsiz: 120)</div>
+    </div>
+
+    <div class="chart-card">
+      <h3 id="lblWeek">İSTATİSTİKLER</h3>
+      <div class="chart-tabs" id="chartTabs">
+        <button class="chart-tab active" data-period="daily" id="tabDaily">Günlük</button>
+        <button class="chart-tab" data-period="weekly" id="tabWeekly">Haftalık</button>
+        <button class="chart-tab" data-period="monthly" id="tabMonthly">Aylık</button>
+        <button class="chart-tab" data-period="yearly" id="tabYearly">Yıllık</button>
+      </div>
+      <div class="chart-canvas-wrap"><canvas id="weekChart"></canvas></div>
+      <div class="detail-stats" id="detailStats"></div>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <h1 id="resultTitle">Aferin evlat 👏</h1>
+    <div id="resultSub"></div>
+    <div id="resultAI"></div>
+    <div id="resultMeta"></div>
+    <img id="resultImg" alt="Özet kartı">
+    <div class="result-actions">
+      <button id="shareBtn">📤 Paylaş</button>
+      <button id="againBtn">Ana Ekran</button>
+    </div>
+  </div>
+
+  <div class="modal" id="characterModal"><div class="modal-content">
+    <h2 id="charModalTitle">🐾 Karakter Seç</h2><div class="modal-grid" id="characterGrid"></div>
+    <button class="modal-close" id="characterClose">Tamam</button>
+  </div></div>
+
+  <div class="modal" id="foodModal"><div class="modal-content">
+    <h2 id="foodModalTitle">🍽️ Yiyecek Seç</h2><div class="modal-grid" id="foodGrid"></div>
+    <button class="modal-close" id="foodClose">Tamam</button>
+  </div></div>
+
+  <div class="modal" id="proModal"><div class="modal-content">
+    <h2>💎 PRO MOD</h2>
+    <div id="proFeatures">
+      <div class="pro-feature"><span class="pf-icon">🐾</span><span class="pf-text" data-i18n="proFeat1">Tüm karakterler<small>Ayı, Aslan, Maymun, Goril</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">🍽️</span><span class="pf-text" data-i18n="proFeat2">Tüm yiyecekler<small>Çilek, Brokoli, Avokado, Donut</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">⚡</span><span class="pf-text" data-i18n="proFeat3">Sınırsız süre<small>120 dk yerine 999 dk</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">🎨</span><span class="pf-text" data-i18n="proFeat4">Özel altın tema<small>Pro üyelere özel renkler</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">🛡️</span><span class="pf-text" data-i18n="proFeat5">Odak kalkanı<small>Her 5 seansta 2 kalkan</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">🏆</span><span class="pf-text" data-i18n="proFeat6">Pro rozeti<small>Başlığında altın rozet</small></span></div>
+      <div class="pro-feature"><span class="pf-icon">☁️</span><span class="pf-text" data-i18n="proFeat7">Bulut yedek<small>İstatistikleri dışa/içe aktar</small></span></div>
+    </div>
+    <button class="pro-buy-btn" id="proBuyBtn" data-i18n="proBuy">💳 $3 ile Satın Al</button>
+    <button class="pro-buy-btn" id="proRestoreBtn" style="background:#0ea5e9;margin-top:6px;" data-i18n="proRestore">Satın Alımı Geri Yükle</button>
+    <div class="pro-status" id="proStatus"></div>
+    <div class="web-warn" id="webWarn">⚠️ Web sürümünde gerçek ödeme yoktur. Pro Mod yalnızca Google Play üzerinden satın alınan Android uygulamasında açılır.</div>
+    <button class="modal-close" id="proClose">Kapat</button>
+  </div></div>
+
+  <div class="modal" id="privacyModal"><div class="modal-content">
+    <h2>🔒 Gizlilik Politikası</h2>
+    <div style="font-size:11px; line-height:1.6; color:#cbd5e1; text-align:left;">
+      <p><b>Veri saklama:</b> İstatistikler, ayarlar ve seans geçmişi yalnızca cihazınızda <code>localStorage</code> içinde tutulur. Sunucuya gönderilmez.</p>
+      <p style="margin-top:8px;"><b>Online liderlik tablosu:</b> Kullanıcı adı, skor ve zaman damgası Firebase Realtime Database'e gönderilir. Başka veri toplanmaz.</p>
+      <p style="margin-top:8px;"><b>API anahtarları:</b> Yapay zeka özelliği etkinleştirilirse anahtar <code>sessionStorage</code> içinde geçici olarak saklanır ve sayfa kapatıldığında silinir.</p>
+      <p style="margin-top:8px;"><b>Ödemeler:</b> Pro Mod satın alımı Google Play Billing üzerinden yapılır. Kart bilgileri uygulama tarafından görülmez veya saklanmaz.</p>
+      <p style="margin-top:8px;"><b>İletişim:</b> kegaming@example.com</p>
+    </div>
+    <button class="modal-close" id="privacyClose">Kapat</button>
+  </div></div>
+
+  <div class="modal" id="settingsModal"><div class="modal-content">
+    <h2 id="settingsTitle">⚙️ Ayarlar</h2>
+    <div class="setting-row"><span class="s-label"><span class="s-icon">🔊</span><span data-i18n="settingsSound">Efekt Sesi</span></span>
+      <div class="s-control"><input type="range" class="slider" id="soundSlider" min="0" max="100" value="80"></div></div>
+    <div class="setting-row"><span class="s-label"><span class="s-icon">🎵</span><span data-i18n="settingsMusic">Müzik Sesi</span></span>
+      <div class="s-control"><input type="range" class="slider" id="musicSlider" min="0" max="100" value="60"></div></div>
+    <div class="setting-row"><span class="s-label"><span class="s-icon">📳</span><span data-i18n="settingsVibration">Titreşim</span></span>
+      <div class="s-control"><div class="toggle on" id="vibrationToggle"></div></div></div>
+    <div class="setting-row"><span class="s-label"><span class="s-icon">🌙</span><span data-i18n="settingsNight">Gece Modu</span></span>
+      <div class="s-control"><div class="toggle" id="nightToggle"></div></div></div>
+
+    <div class="setting-row" style="flex-direction:column; align-items:flex-start; gap:5px;">
+      <span class="s-label"><span class="s-icon">🎧</span>Odak Sesi</span>
+      <div class="lang-grid" id="ambientGrid" style="grid-template-columns:repeat(2,1fr);"></div>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column; align-items:flex-start; gap:5px;">
+      <span class="s-label"><span class="s-icon">🍅</span>Pomodoro</span>
+      <div style="width:100%; display:flex; gap:6px; align-items:center; margin-top:4px;">
+        <span style="font-size:10px; color:#8b95a5;">Kısa mola</span>
+        <input type="number" class="ai-input" id="shortBreakInput" min="1" max="60" value="5" style="width:60px; text-align:center;">
+        <span style="font-size:10px; color:#8b95a5;">dk</span>
+      </div>
+      <div style="width:100%; display:flex; gap:6px; align-items:center; margin-top:4px;">
+        <span style="font-size:10px; color:#8b95a5;">Uzun mola</span>
+        <input type="number" class="ai-input" id="longBreakInput" min="1" max="60" value="15" style="width:60px; text-align:center;">
+        <span style="font-size:10px; color:#8b95a5;">dk</span>
+      </div>
+      <div style="width:100%; display:flex; gap:6px; align-items:center; margin-top:4px;">
+        <span style="font-size:10px; color:#8b95a5;">Tur sayısı</span>
+        <input type="number" class="ai-input" id="roundsInput" min="1" max="8" value="4" style="width:60px; text-align:center;">
+        <span style="font-size:10px; color:#8b95a5;">tur</span>
+      </div>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column; align-items:flex-start; gap:5px;">
+      <span class="s-label"><span class="s-icon">🌍</span><span data-i18n="settingsLanguage">Dil</span></span>
+      <div class="lang-grid" id="langGrid"></div>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column; align-items:flex-start; gap:6px;">
+      <span class="s-label"><span class="s-icon">🌐</span>Online Mod (Firebase Config)</span>
+      <div class="ai-input-wrap">
+        <textarea class="ai-input" id="firebaseConfigInput" rows="6" placeholder='{"apiKey":"...","databaseURL":"...","projectId":"...","appId":"..."}' style="resize:vertical;font-family:'JetBrains Mono',monospace;font-size:9px;"></textarea>
+        <button class="ai-test-btn" id="firebaseSaveBtn">💾 Config'i Kaydet ve Bağlan</button>
+        <div class="ai-result" id="firebaseResult" style="display:none;"></div>
+        <div class="ai-hint">Firebase Console → Project Settings → Web App → Config'i buraya yapıştır. Kaydettiğinde online mod aktifleşir.</div>
+      </div>
+    </div>
+
+    <div class="setting-row" style="flex-direction:column; align-items:flex-start; gap:6px;">
+      <span class="s-label"><span class="s-icon">🤖</span>AI Koç (Proxy üzerinden)</span>
+      <div class="ai-input-wrap">
+        <select class="ai-select" id="aiProvider">
+          <option value="none">Kapalı (kural tabanlı)</option>
+          <option value="proxy">Özel Proxy (önerilen)</option>
+        </select>
+        <input type="password" class="ai-input" id="aiProxyUrl" placeholder="https://senin-sunucun.com/api/chat" style="margin-top:6px; display:none;">
+        <div class="ai-hint" id="aiHint" style="display:none;">
+          Anahtar tarayıcıya girilmez; istek senin proxy sunucuna gider, oradan LLM'e iletilir.
+        </div>
+        <div class="ai-warn" id="aiWarn" style="display:none;">
+          ⚠️ Tarayıcıdan doğrudan LLM API'sine anahtar koymak güvenlik açığıdır. Bu yüzden yalnızca proxy desteklenir.
+        </div>
+        <button class="ai-test-btn" id="aiTestBtn" style="display:none;">🧪 AI'ı Test Et</button>
+        <div class="ai-result" id="aiResult" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="setting-row" id="privacyRow" style="cursor:pointer;">
+      <span class="s-label"><span class="s-icon">🔒</span>Gizlilik Politikası</span>
+      <span style="color:#8b95a5;">›</span>
+    </div>
+    <button class="modal-close" id="settingsClose" data-i18n="settingsClose">Kapat</button>
+  </div></div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  window.addEventListener('error', function(e) {
+    console.error('[KE.Gaming] Hata:', e.message);
+  });
+
+  /* ============ FIREBASE ============ */
+  let db = null;
+  let firebaseReady = false;
+  function initFirebase(cfg) {
+    try {
+      if (!cfg || !cfg.databaseURL || !cfg.apiKey) return false;
+      if (firebase.apps && firebase.apps.length) {
+        try { firebase.app().delete(); } catch(e) {}
+      }
+      firebase.initializeApp(cfg);
+      db = firebase.database();
+      firebaseReady = true;
+      return true;
+    } catch(e) {
+      console.warn('Firebase init error:', e);
+      firebaseReady = false;
+      return false;
+    }
+  }
+  function loadFirebaseConfigFromStorage() {
+    try {
+      const s = localStorage.getItem('firebaseConfig');
+      if (s) {
+        const cfg = JSON.parse(s);
+        return initFirebase(cfg);
+      }
+    } catch(e) {}
+    return false;
+  }
+
+  const COLS=6, ROWS=10, BITES_PER_CARROT=3, MAX_CANVAS=4096;
+
+  (function initBg() {
+    const bg = document.getElementById('bgCanvas');
+    if (!bg) return;
+    const bctx = bg.getContext('2d');
+    let bw, bh;
+    function resizeBg() { bw = bg.width = window.innerWidth; bh = bg.height = window.innerHeight; }
+    resizeBg(); window.addEventListener('resize', resizeBg);
+    function drawBg() {
+      bctx.clearRect(0,0,bw,bh);
+      bctx.fillStyle = '#05070a';
+      bctx.fillRect(0,0,bw,bh);
+      requestAnimationFrame(drawBg);
+    }
+    requestAnimationFrame(drawBg);
+  })();
+
+  /* ============ AUDIO ============ */
+  const AudioEngine = (function() {
+    let ctx=null, master=null, sfxGain=null, musicGain=null;
+    let ambientNodes=null, ambientType='none', ambientStarted=false;
+    function ensure() {
+      if (ctx) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0.9; master.connect(ctx.destination);
+      sfxGain = ctx.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(master);
+      musicGain = ctx.createGain(); musicGain.gain.value = 0.6; musicGain.connect(master);
+    }
+    function resume() { ensure(); if (ctx && ctx.state === 'suspended') ctx.resume(); }
+    function setSfx(v){ ensure(); if(sfxGain) sfxGain.gain.value = v/100 * 0.8; }
+    function setMusic(v){ ensure(); if(musicGain) musicGain.gain.value = v/100 * 0.6; }
+    function beep(freq, dur, type) {
+      ensure(); if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type || 'sine'; o.frequency.value = freq;
+      o.connect(g); g.connect(sfxGain);
+      const t = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.start(t); o.stop(t + dur + 0.05);
+    }
+    function crunch() {
+      ensure(); if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square'; o.frequency.value = 180 + Math.random()*80;
+      o.connect(g); g.connect(sfxGain);
+      const t = ctx.currentTime;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+      o.start(t); o.stop(t + 0.12);
+    }
+    function winMelody() {
+      ensure(); if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      const notes=[{f:523.25,t:0,d:.15},{f:659.25,t:.15,d:.15},{f:783.99,t:.3,d:.15},
+                   {f:1046.5,t:.45,d:.3},{f:783.99,t:.8,d:.15},{f:1046.5,t:.95,d:.5}];
+      notes.forEach(n => {
+        const o=ctx.createOscillator(), g=ctx.createGain();
+        o.type='sine'; o.frequency.value=n.f; o.connect(g); g.connect(musicGain);
+        const st=ctx.currentTime+n.t;
+        g.gain.setValueAtTime(.0001, st);
+        g.gain.exponentialRampToValueAtTime(.22, st+.02);
+        g.gain.exponentialRampToValueAtTime(.0001, st+n.d);
+        o.start(st); o.stop(st+n.d+.05);
+      });
+    }
+    function stopAmbient() {
+      if (ambientNodes) {
+        try { ambientNodes.forEach(n => { if (n.stop) n.stop(); if (n.disconnect) n.disconnect(); }); } catch(e) {}
+        ambientNodes = null;
+      }
+      ambientStarted = false;
+    }
+    function startAmbient(type) {
+      ensure(); if (!ctx) return;
+      if (ctx.state === 'suspended') ctx.resume();
+      stopAmbient();
+      ambientType = type || 'none';
+      if (ambientType === 'none') return;
+      const nodes = [];
+      const g = ctx.createGain();
+      g.gain.value = 0.25;
+      g.connect(musicGain);
+      nodes.push(g);
+      if (ambientType === 'rain') {
+        const bufferSize = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = (Math.random()*2-1) * 0.4;
+        const src = ctx.createBufferSource(); src.buffer = buffer; src.loop = true;
+        const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 1200;
+        src.connect(filter); filter.connect(g); src.start();
+        nodes.push(src, filter);
+      } else if (ambientType === 'white') {
+        const bufferSize = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random()*2-1;
+        const src = ctx.createBufferSource(); src.buffer = buffer; src.loop = true;
+        const filter = ctx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 1000; filter.Q.value = 0.6;
+        src.connect(filter); filter.connect(g); src.start();
+        nodes.push(src, filter);
+      } else if (ambientType === 'lofi') {
+        const o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = 110;
+        const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = 165;
+        const o3 = ctx.createOscillator(); o3.type = 'triangle'; o3.frequency.value = 220;
+        const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 600;
+        o1.connect(filter); o2.connect(filter); o3.connect(filter);
+        filter.connect(g);
+        o1.start(); o2.start(); o3.start();
+        nodes.push(o1, o2, o3, filter);
+      } else if (ambientType === 'forest') {
+        const bufferSize = ctx.sampleRate * 4;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random()*2-1) * 0.15;
+          if (Math.random() < 0.0002) data[i] += (Math.random()*2-1) * 0.8;
+        }
+        const src = ctx.createBufferSource(); src.buffer = buffer; src.loop = true;
+        const filter = ctx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 900;
+        src.connect(filter); filter.connect(g); src.start();
+        nodes.push(src, filter);
+      }
+      ambientNodes = nodes;
+      ambientStarted = true;
+    }
+    return { resume, setSfx, setMusic, beep, crunch, winMelody, startAmbient, stopAmbient };
+  })();
+
+  /* ============ DİL ============ */
+  const MONTHS = {
+    tr:['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'],
+    en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+    es:['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'],
+    de:['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'],
+    ar:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'],
+    zh:['一月','二月','三月','四月','五月','六月','七月','八月','九月','十月','十一月','十二月'],
+    hi:['जनवरी','फ़रवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'],
+    ru:['Янв','Фев','Мар','Апр','Май','Июн','Июл','Авг','Сен','Окт','Ноя','Дек'],
+    fr:['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc']
+  };
+  const DAYS = {
+    tr:['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'],
+    en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],
+    es:['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'],
+    de:['So','Mo','Di','Mi','Do','Fr','Sa'],
+    ar:['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],
+    zh:['周日','周一','周二','周三','周四','周五','周六'],
+    hi:['रवि','सोम','मंगल','बुध','गुरु','शुक्र','शनि'],
+    ru:['Вс','Пн','Вт','Ср','Чт','Пт','Сб'],
+    fr:['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']
+  };
+
+  const TRANSLATIONS = {
+    tr: {
+      heroStudyTitle:'Odaklan ve Öğren', heroStudyDesc:'Pomodoro tarzı çalışma süreleriyle derin odaklan.',
+      heroSportTitle:'Antrenman Zamanı', heroSportDesc:'Enerjini boşalt, terini akıt, hedefine ulaş.',
+      modeStudy:'Çalışma', modeSport:'Spor', lblCharacter:'KARAKTER', lblFood:'YİYECEK',
+      lblStreak:'SERİ', lblLevel:'SEVİYE', lblShield:'KALKAN',
+      lblGoal:'GÜNLÜK HEDEF', lblWeek:'İSTATİSTİKLER',
+      proTitle:"PRO MOD'A YÜKSELT", proDesc:'Tüm karakterler, yiyecekler ve eklentiler',
+      proOwned:'✅ PRO MOD AKTİF', proOwnedDesc:'Tüm eklentiler açık',
+      proBuy:'💳 $3 ile Satın Al', proRestore:'Satın Alımı Geri Yükle',
+      proStatusActive:'🎉 Pro Mod aktif!', proStatusOwned:'✅ Zaten Pro Üyesin', proStatusAllOpen:'Tüm eklentiler açık!',
+      proClose:'Kapat', settingsTitle:'⚙️ Ayarlar', settingsSound:'Efekt Sesi', settingsMusic:'Müzik Sesi',
+      settingsVibration:'Titreşim', settingsNight:'Gece Modu', settingsLanguage:'Dil', settingsClose:'Kapat',
+      resultText:'Aferin evlat 👏', backToMenu:'Ana Ekrana Dön',
+      charModalTitle:'🐾 Karakter Seç', foodModalTitle:'🍽️ Yiyecek Seç', okBtn:'Tamam',
+      charRabbit:'Tavşan', charMouse:'Fare', charFrog:'Kurbağa', charPanda:'Panda',
+      charBear:'Ayı', charLion:'Aslan', charMonkey:'Maymun', charGorilla:'Goril',
+      foodCarrot:'Havuç', foodApple:'Elma', foodBanana:'Muz', foodGrape:'Üzüm',
+      foodStrawberry:'Çilek', foodBroccoli:'Brokoli', foodAvocado:'Avokado', foodDonut:'Donut',
+      proFeat1:'Tüm karakterler', proFeat1s:'Ayı, Aslan, Maymun, Goril',
+      proFeat2:'Tüm yiyecekler', proFeat2s:'Çilek, Brokoli, Avokado, Donut',
+      proFeat3:'Sınırsız süre', proFeat3s:'120 dk yerine 999 dk',
+      proFeat4:'Özel altın tema', proFeat4s:'Pro üyelere özel renkler',
+      proFeat5:'Odak kalkanı', proFeat5s:'Her 5 seansta 2 kalkan',
+      proFeat6:'Pro rozeti', proFeat6s:'Başlığında altın rozet',
+      proFeat7:'Bulut yedek', proFeat7s:'İstatistikleri dışa/içe aktar',
+      unitFood:'yiyecek', unitProtein:'protein',
+      timerMin:'dk', timerHour:'saat', timerSec:'sn',
+      resultStudyAbandon:'Yarım bıraktın! Seri sıfırlandı.', resultSportAbandon:'Antrenmanı yarıda kestin!',
+      resultSuccess:'Harika! +%d XP kazandın!', resultShieldUsed:'Kalkan kullanıldı, ceza yok!',
+      customTimeHead:'⏱️ ÖZEL SÜRE YAZ', customTimePlaceholder:'Süre', customTimeBtn:'Başlat',
+      customTimeHint:'İstediğin süreyi yaz, hemen başlasın. (Pro: 999, ücretsiz: 120)',
+      tabDaily:'Günlük', tabWeekly:'Haftalık', tabMonthly:'Aylık', tabYearly:'Yıllık',
+      roundLabel:'TUR', breakLabel:'MOLA', breakShort:'Kısa mola', breakLong:'Uzun mola',
+      statLongest:'EN UZUN SERİ', statTotalSessions:'TOPLAM SEANS', statTotalMinutes:'TOPLAM DAKİKA', statAvg:'ORTALAMA',
+      onlineTitle:'🌍 ONLINE LİDERLİK TABLOSU', onlineDesc:'Küresel oyuncularla yarış',
+      onlineNamePlaceholder:'Adını gir...', onlineSubmit:'Skorunu Gönder',
+      onlineRank:'SIRA', onlineScore:'SKOR', onlineEmpty:'Henüz skor yok. İlk sen ol!',
+      onlineNoName:'Önce adını gir.', onlineNoScore:'Önce bir seans tamamla!',
+      onlineSubmitted:'✅ Skor gönderildi!', onlineError:'❌ Gönderilemedi: '
+    },
+    en: {
+      heroStudyTitle:'Focus & Learn', heroStudyDesc:'Deep focus with Pomodoro-style sessions.',
+      heroSportTitle:'Workout Time', heroSportDesc:'Release your energy, break a sweat, reach your goal.',
+      modeStudy:'Study', modeSport:'Sport', lblCharacter:'CHARACTER', lblFood:'FOOD',
+      lblStreak:'STREAK', lblLevel:'LEVEL', lblShield:'SHIELD',
+      lblGoal:'DAILY GOAL', lblWeek:'STATISTICS',
+      proTitle:'UPGRADE TO PRO', proDesc:'All characters, foods and extras',
+      proOwned:'✅ PRO ACTIVE', proOwnedDesc:'All extras unlocked',
+      proBuy:'💳 Buy for $3', proRestore:'Restore Purchases',
+      proStatusActive:'🎉 Pro active!', proStatusOwned:'✅ You are already Pro', proStatusAllOpen:'All extras unlocked!',
+      proClose:'Close', settingsTitle:'⚙️ Settings', settingsSound:'Sound Effects', settingsMusic:'Music Volume',
+      settingsVibration:'Vibration', settingsNight:'Night Mode', settingsLanguage:'Language', settingsClose:'Close',
+      resultText:'Well done, kid 👏', backToMenu:'Back to Main',
+      charModalTitle:'🐾 Choose Character', foodModalTitle:'🍽️ Choose Food', okBtn:'OK',
+      charRabbit:'Rabbit', charMouse:'Mouse', charFrog:'Frog', charPanda:'Panda',
+      charBear:'Bear', charLion:'Lion', charMonkey:'Monkey', charGorilla:'Gorilla',
+      foodCarrot:'Carrot', foodApple:'Apple', foodBanana:'Banana', foodGrape:'Grape',
+      foodStrawberry:'Strawberry', foodBroccoli:'Broccoli', foodAvocado:'Avocado', foodDonut:'Donut',
+      proFeat1:'All characters', proFeat1s:'Bear, Lion, Monkey, Gorilla',
+      proFeat2:'All foods', proFeat2s:'Strawberry, Broccoli, Avocado, Donut',
+      proFeat3:'Unlimited time', proFeat3s:'999 min instead of 120',
+      proFeat4:'Golden theme', proFeat4s:'Exclusive colors for Pro',
+      proFeat5:'Focus shield', proFeat5s:'2 shields every 5 sessions',
+      proFeat6:'Pro badge', proFeat6s:'Golden badge in title',
+      proFeat7:'Cloud backup', proFeat7s:'Export/import stats',
+      unitFood:'food', unitProtein:'protein',
+      timerMin:'min', timerHour:'h', timerSec:'s',
+      resultStudyAbandon:'You abandoned! Streak reset.', resultSportAbandon:'You cut the workout short!',
+      resultSuccess:'Great! +%d XP gained!', resultShieldUsed:'Shield used, no penalty!',
+      customTimeHead:'⏱️ CUSTOM TIME', customTimePlaceholder:'Time', customTimeBtn:'Start',
+      customTimeHint:'Type any time, start instantly. (Pro: 999, free: 120)',
+      tabDaily:'Daily', tabWeekly:'Weekly', tabMonthly:'Monthly', tabYearly:'Yearly',
+      roundLabel:'ROUND', breakLabel:'BREAK', breakShort:'Short break', breakLong:'Long break',
+      statLongest:'LONGEST STREAK', statTotalSessions:'TOTAL SESSIONS', statTotalMinutes:'TOTAL MINUTES', statAvg:'AVERAGE',
+      onlineTitle:'🌍 ONLINE LEADERBOARD', onlineDesc:'Compete with players worldwide',
+      onlineNamePlaceholder:'Enter your name...', onlineSubmit:'Submit Score',
+      onlineRank:'RANK', onlineScore:'SCORE', onlineEmpty:'No scores yet. Be the first!',
+      onlineNoName:'Enter your name first.', onlineNoScore:'Complete a session first!',
+      onlineSubmitted:'✅ Score submitted!', onlineError:'❌ Failed: '
+    },
+    es: {
+      heroStudyTitle:'Concéntrate y Aprende', heroStudyDesc:'Enfoque profundo con sesiones Pomodoro.',
+      heroSportTitle:'Hora de Entrenar', heroSportDesc:'Libera tu energía, suda, alcanza tu meta.',
+      modeStudy:'Estudio', modeSport:'Deporte', lblCharacter:'PERSONAJE', lblFood:'COMIDA',
+      lblStreak:'RACHA', lblLevel:'NIVEL', lblShield:'ESCUDO',
+      lblGoal:'META DIARIA', lblWeek:'ESTADÍSTICAS',
+      proTitle:'ACTUALIZAR A PRO', proDesc:'Todos los personajes, comidas y extras',
+      proOwned:'✅ PRO ACTIVO', proOwnedDesc:'Todos los extras desbloqueados',
+      proBuy:'💳 Comprar por $3', proRestore:'Restaurar Compras',
+      proStatusActive:'🎉 ¡Pro activo!', proStatusOwned:'✅ Ya eres Pro', proStatusAllOpen:'¡Todos los extras desbloqueados!',
+      proClose:'Cerrar', settingsTitle:'⚙️ Ajustes', settingsSound:'Efectos de Sonido', settingsMusic:'Volumen Música',
+      settingsVibration:'Vibración', settingsNight:'Modo Noche', settingsLanguage:'Idioma', settingsClose:'Cerrar',
+      resultText:'Bien hecho, chico 👏', backToMenu:'Volver al Inicio',
+      charModalTitle:'🐾 Elegir Personaje', foodModalTitle:'🍽️ Elegir Comida', okBtn:'OK',
+      charRabbit:'Conejo', charMouse:'Ratón', charFrog:'Rana', charPanda:'Panda',
+      charBear:'Oso', charLion:'León', charMonkey:'Mono', charGorilla:'Gorila',
+      foodCarrot:'Zanahoria', foodApple:'Manzana', foodBanana:'Plátano', foodGrape:'Uva',
+      foodStrawberry:'Fresa', foodBroccoli:'Brócoli', foodAvocado:'Aguacate', foodDonut:'Dona',
+      proFeat1:'Todos los personajes', proFeat1s:'Oso, León, Mono, Gorila',
+      proFeat2:'Todas las comidas', proFeat2s:'Fresa, Brócoli, Aguacate, Dona',
+      proFeat3:'Tiempo ilimitado', proFeat3s:'999 min en vez de 120',
+      proFeat4:'Tema dorado', proFeat4s:'Colores exclusivos para Pro',
+      proFeat5:'Escudo de enfoque', proFeat5s:'2 escudos cada 5 sesiones',
+      proFeat6:'Insignia Pro', proFeat6s:'Insignia dorada en el título',
+      proFeat7:'Copia en la nube', proFeat7s:'Exportar/importar estadísticas',
+      unitFood:'comida', unitProtein:'proteína',
+      timerMin:'min', timerHour:'h', timerSec:'s',
+      resultStudyAbandon:'¡Abandonaste! Racha reiniciada.', resultSportAbandon:'¡Cortaste el entrenamiento!',
+      resultSuccess:'¡Genial! +%d XP ganado!', resultShieldUsed:'¡Escudo usado, sin penalización!',
+      customTimeHead:'⏱️ TIEMPO PERSONALIZADO', customTimePlaceholder:'Tiempo', customTimeBtn:'Iniciar',
+      customTimeHint:'Escribe cualquier tiempo. (Pro: 999, gratis: 120)',
+      tabDaily:'Diario', tabWeekly:'Semanal', tabMonthly:'Mensual', tabYearly:'Anual',
+      roundLabel:'RONDA', breakLabel:'DESCANSO', breakShort:'Descanso corto', breakLong:'Descanso largo',
+      statLongest:'RACHA MÁS LARGA', statTotalSessions:'SESIONES TOTALES', statTotalMinutes:'MINUTOS TOTALES', statAvg:'PROMEDIO',
+      onlineTitle:'🌍 CLASIFICACIÓN EN LÍNEA', onlineDesc:'Compite con jugadores globales',
+      onlineNamePlaceholder:'Tu nombre...', onlineSubmit:'Enviar Puntuación',
+      onlineRank:'PUESTO', onlineScore:'PUNTOS', onlineEmpty:'¡Sin puntuaciones aún. Sé el primero!',
+      onlineNoName:'Escribe tu nombre primero.', onlineNoScore:'¡Completa una sesión primero!',
+      onlineSubmitted:'✅ ¡Puntuación enviada!', onlineError:'❌ Error: '
+    },
+    de: {
+      heroStudyTitle:'Fokussiere & Lerne', heroStudyDesc:'Tiefe Konzentration mit Pomodoro-Sitzungen.',
+      heroSportTitle:'Trainingszeit', heroSportDesc:'Energie rauslassen, schwitzen, Ziel erreichen.',
+      modeStudy:'Lernen', modeSport:'Sport', lblCharacter:'CHARAKTER', lblFood:'ESSEN',
+      lblStreak:'SERIE', lblLevel:'STUFE', lblShield:'SCHILD',
+      lblGoal:'TAGESZIEL', lblWeek:'STATISTIKEN',
+      proTitle:'AUF PRO UPGRADEN', proDesc:'Alle Charaktere, Essen und Extras',
+      proOwned:'✅ PRO AKTIV', proOwnedDesc:'Alle Extras freigeschaltet',
+      proBuy:'💳 Für $3 kaufen', proRestore:'Käufe wiederherstellen',
+      proStatusActive:'🎉 Pro aktiv!', proStatusOwned:'✅ Du bist bereits Pro', proStatusAllOpen:'Alle Extras freigeschaltet!',
+      proClose:'Schließen', settingsTitle:'⚙️ Einstellungen', settingsSound:'Soundeffekte', settingsMusic:'Musiklautstärke',
+      settingsVibration:'Vibration', settingsNight:'Nachtmodus', settingsLanguage:'Sprache', settingsClose:'Schließen',
+      resultText:'Gut gemacht, Kind 👏', backToMenu:'Zurück zum Hauptmenü',
+      charModalTitle:'🐾 Charakter wählen', foodModalTitle:'🍽️ Essen wählen', okBtn:'OK',
+      charRabbit:'Hase', charMouse:'Maus', charFrog:'Frosch', charPanda:'Panda',
+      charBear:'Bär', charLion:'Löwe', charMonkey:'Affe', charGorilla:'Gorilla',
+      foodCarrot:'Karotte', foodApple:'Apfel', foodBanana:'Banane', foodGrape:'Traube',
+      foodStrawberry:'Erdbeere', foodBroccoli:'Brokkoli', foodAvocado:'Avocado', foodDonut:'Donut',
+      proFeat1:'Alle Charaktere', proFeat1s:'Bär, Löwe, Affe, Gorilla',
+      proFeat2:'Alles Essen', proFeat2s:'Erdbeere, Brokkoli, Avocado, Donut',
+      proFeat3:'Unbegrenzte Zeit', proFeat3s:'999 Min statt 120',
+      proFeat4:'Goldenes Thema', proFeat4s:'Exklusive Farben für Pro',
+      proFeat5:'Fokus-Schild', proFeat5s:'2 Schilde alle 5 Sitzungen',
+      proFeat6:'Pro-Abzeichen', proFeat6s:'Goldenes Abzeichen im Titel',
+      proFeat7:'Cloud-Backup', proFeat7s:'Statistiken exportieren/importieren',
+      unitFood:'Essen', unitProtein:'Protein',
+      timerMin:'Min', timerHour:'Std', timerSec:'Sek',
+      resultStudyAbandon:'Du hast abgebrochen! Serie zurückgesetzt.', resultSportAbandon:'Training abgebrochen!',
+      resultSuccess:'Super! +%d XP erhalten!', resultShieldUsed:'Schild benutzt, keine Strafe!',
+      customTimeHead:'⏱️ EIGENE ZEIT', customTimePlaceholder:'Zeit', customTimeBtn:'Start',
+      customTimeHint:'Beliebige Zeit eingeben. (Pro: 999, kostenlos: 120)',
+      tabDaily:'Täglich', tabWeekly:'Wöchentlich', tabMonthly:'Monatlich', tabYearly:'Jährlich',
+      roundLabel:'RUNDE', breakLabel:'PAUSE', breakShort:'Kurze Pause', breakLong:'Lange Pause',
+      statLongest:'LÄNGSTE SERIE', statTotalSessions:'SITZUNGEN GESAMT', statTotalMinutes:'MINUTEN GESAMT', statAvg:'DURCHSCHNITT',
+      onlineTitle:'🌍 ONLINE-BESTENLISTE', onlineDesc:'Wetteifere mit Spielern weltweit',
+      onlineNamePlaceholder:'Dein Name...', onlineSubmit:'Punktzahl Senden',
+      onlineRank:'RANG', onlineScore:'PUNKTE', onlineEmpty:'Noch keine Punkte. Sei der Erste!',
+      onlineNoName:'Gib zuerst deinen Namen ein.', onlineNoScore:'Schließe zuerst eine Sitzung ab!',
+      onlineSubmitted:'✅ Punktzahl gesendet!', onlineError:'❌ Fehler: '
+    },
+    ar: {
+      heroStudyTitle:'ركز وتعلم', heroStudyDesc:'تركيز عميق مع جلسات بومودورو.',
+      heroSportTitle:'وقت التمرين', heroSportDesc:'أفرغ طاقتك، اعرق، حقق هدفك.',
+      modeStudy:'دراسة', modeSport:'رياضة', lblCharacter:'الشخصية', lblFood:'الطعام',
+      lblStreak:'سلسلة', lblLevel:'مستوى', lblShield:'درع',
+      lblGoal:'الهدف اليومي', lblWeek:'إحصائيات',
+      proTitle:'الترقية إلى برو', proDesc:'كل الشخصيات والأطعمة والإضافات',
+      proOwned:'✅ برو نشط', proOwnedDesc:'كل الإضافات مفتوحة',
+      proBuy:'💳 اشترِ بـ 3$', proRestore:'استعادة المشتريات',
+      proStatusActive:'🎉 برو نشط!', proStatusOwned:'✅ أنت بالفعل برو', proStatusAllOpen:'كل الإضافات مفتوحة!',
+      proClose:'إغلاق', settingsTitle:'⚙️ الإعدادات', settingsSound:'المؤثرات الصوتية', settingsMusic:'مستوى الموسيقى',
+      settingsVibration:'الاهتزاز', settingsNight:'الوضع الليلي', settingsLanguage:'اللغة', settingsClose:'إغلاق',
+      resultText:'أحسنت يا بطل 👏', backToMenu:'العودة للقائمة',
+      charModalTitle:'🐾 اختر الشخصية', foodModalTitle:'🍽️ اختر الطعام', okBtn:'حسناً',
+      charRabbit:'أرنب', charMouse:'فأر', charFrog:'ضفدع', charPanda:'باندا',
+      charBear:'دب', charLion:'أسد', charMonkey:'قرد', charGorilla:'غوريلا',
+      foodCarrot:'جزرة', foodApple:'تفاحة', foodBanana:'موزة', foodGrape:'عنب',
+      foodStrawberry:'فراولة', foodBroccoli:'بروكلي', foodAvocado:'أفوكادو', foodDonut:'دونات',
+      proFeat1:'كل الشخصيات', proFeat1s:'دب، أسد، قرد، غوريلا',
+      proFeat2:'كل الأطعمة', proFeat2s:'فراولة، بروكلي، أفوكادو، دونات',
+      proFeat3:'وقت غير محدود', proFeat3s:'999 دقيقة بدلاً من 120',
+      proFeat4:'ثيم ذهبي', proFeat4s:'ألوان حصرية لبرو',
+      proFeat5:'درع التركيز', proFeat5s:'درعان كل 5 جلسات',
+      proFeat6:'شارة برو', proFeat6s:'شارة ذهبية في العنوان',
+      proFeat7:'نسخ احتياطي سحابي', proFeat7s:'تصدير/استيراد الإحصائيات',
+      unitFood:'طعام', unitProtein:'بروتين',
+      timerMin:'د', timerHour:'س', timerSec:'ث',
+      resultStudyAbandon:'لقد انسحبت! السلسلة تصفرت.', resultSportAbandon:'قطعت التمرين!',
+      resultSuccess:'رائع! +%d نقطة خبرة!', resultShieldUsed:'تم استخدام الدرع، لا عقوبة!',
+      customTimeHead:'⏱️ وقت مخصص', customTimePlaceholder:'الوقت', customTimeBtn:'ابدأ',
+      customTimeHint:'اكتب أي وقت. (برو: 999، مجاني: 120)',
+      tabDaily:'يومي', tabWeekly:'أسبوعي', tabMonthly:'شهري', tabYearly:'سنوي',
+      roundLabel:'جولة', breakLabel:'استراحة', breakShort:'استراحة قصيرة', breakLong:'استراحة طويلة',
+      statLongest:'أطول سلسلة', statTotalSessions:'إجمالي الجلسات', statTotalMinutes:'إجمالي الدقائق', statAvg:'المتوسط',
+      onlineTitle:'🌍 لوحة الصدارة', onlineDesc:'تنافس مع لاعبين حول العالم',
+      onlineNamePlaceholder:'أدخل اسمك...', onlineSubmit:'إرسال النتيجة',
+      onlineRank:'الترتيب', onlineScore:'النقاط', onlineEmpty:'لا نتائج بعد. كن الأول!',
+      onlineNoName:'أدخل اسمك أولاً.', onlineNoScore:'أكمل جلسة أولاً!',
+      onlineSubmitted:'✅ تم إرسال النتيجة!', onlineError:'❌ فشل: '
+    },
+    zh: {
+      heroStudyTitle:'专注学习', heroStudyDesc:'用番茄工作法深度专注。',
+      heroSportTitle:'训练时间', heroSportDesc:'释放能量，挥洒汗水，达成目标。',
+      modeStudy:'学习', modeSport:'运动', lblCharacter:'角色', lblFood:'食物',
+      lblStreak:'连续', lblLevel:'等级', lblShield:'护盾',
+      lblGoal:'每日目标', lblWeek:'统计',
+      proTitle:'升级到 PRO', proDesc:'所有角色、食物和扩展',
+      proOwned:'✅ PRO 已激活', proOwnedDesc:'所有扩展已解锁',
+      proBuy:'💳 $3 购买', proRestore:'恢复购买',
+      proStatusActive:'🎉 Pro 已激活！', proStatusOwned:'✅ 你已经是 Pro', proStatusAllOpen:'所有扩展已解锁！',
+      proClose:'关闭', settingsTitle:'⚙️ 设置', settingsSound:'音效', settingsMusic:'音乐音量',
+      settingsVibration:'震动', settingsNight:'夜间模式', settingsLanguage:'语言', settingsClose:'关闭',
+      resultText:'干得好 👏', backToMenu:'返回主屏幕',
+      charModalTitle:'🐾 选择角色', foodModalTitle:'🍽️ 选择食物', okBtn:'确定',
+      charRabbit:'兔子', charMouse:'老鼠', charFrog:'青蛙', charPanda:'熊猫',
+      charBear:'熊', charLion:'狮子', charMonkey:'猴子', charGorilla:'大猩猩',
+      foodCarrot:'胡萝卜', foodApple:'苹果', foodBanana:'香蕉', foodGrape:'葡萄',
+      foodStrawberry:'草莓', foodBroccoli:'西兰花', foodAvocado:'牛油果', foodDonut:'甜甜圈',
+      proFeat1:'所有角色', proFeat1s:'熊、狮子、猴子、大猩猩',
+      proFeat2:'所有食物', proFeat2s:'草莓、西兰花、牛油果、甜甜圈',
+      proFeat3:'无限时间', proFeat3s:'999 分钟而不是 120',
+      proFeat4:'金色主题', proFeat4s:'Pro 专属颜色',
+      proFeat5:'专注护盾', proFeat5s:'每 5 次会话获得 2 个护盾',
+      proFeat6:'Pro 徽章', proFeat6s:'标题中的金色徽章',
+      proFeat7:'云备份', proFeat7s:'导出/导入统计数据',
+      unitFood:'食物', unitProtein:'蛋白',
+      timerMin:'分', timerHour:'时', timerSec:'秒',
+      resultStudyAbandon:'你放弃了！连续记录已重置。', resultSportAbandon:'你中断了训练！',
+      resultSuccess:'太棒了！+%d XP！', resultShieldUsed:'护盾已使用，无惩罚！',
+      customTimeHead:'⏱️ 自定义时间', customTimePlaceholder:'时间', customTimeBtn:'开始',
+      customTimeHint:'输入任意时间，立即开始。(Pro: 999, 免费: 120)',
+      tabDaily:'每日', tabWeekly:'每周', tabMonthly:'每月', tabYearly:'每年',
+      roundLabel:'轮次', breakLabel:'休息', breakShort:'短休息', breakLong:'长休息',
+      statLongest:'最长连续', statTotalSessions:'总会话', statTotalMinutes:'总分钟', statAvg:'平均',
+      onlineTitle:'🌍 在线排行榜', onlineDesc:'与全球玩家竞争',
+      onlineNamePlaceholder:'输入你的名字...', onlineSubmit:'提交分数',
+      onlineRank:'排名', onlineScore:'分数', onlineEmpty:'还没有分数。成为第一个！',
+      onlineNoName:'请先输入名字。', onlineNoScore:'请先完成一次会话！',
+      onlineSubmitted:'✅ 分数已提交！', onlineError:'❌ 失败：'
+    },
+    hi: {
+      heroStudyTitle:'फोकस करें और सीखें', heroStudyDesc:'पोमोडोरो शैली के सत्रों के साथ गहरा फोकस।',
+      heroSportTitle:'वर्कआउट का समय', heroSportDesc:'अपनी ऊर्जा छोड़ें, पसीना बहाएं, लक्ष्य तक पहुंचें।',
+      modeStudy:'अध्ययन', modeSport:'खेल', lblCharacter:'पात्र', lblFood:'भोजन',
+      lblStreak:'लगातार', lblLevel:'स्तर', lblShield:'कवच',
+      lblGoal:'दैनिक लक्ष्य', lblWeek:'आंकड़े',
+      proTitle:'PRO में अपग्रेड करें', proDesc:'सभी पात्र, भोजन और अतिरिक्त',
+      proOwned:'✅ PRO सक्रिय', proOwnedDesc:'सभी अतिरिक्त अनलॉक',
+      proBuy:'💳 $3 में खरीदें', proRestore:'खरीदारी पुनर्स्थापित करें',
+      proStatusActive:'🎉 Pro सक्रिय!', proStatusOwned:'✅ आप पहले से Pro हैं', proStatusAllOpen:'सभी अतिरिक्त अनलॉक!',
+      proClose:'बंद करें', settingsTitle:'⚙️ सेटिंग्स', settingsSound:'ध्वनि प्रभाव', settingsMusic:'संगीत वॉल्यूम',
+      settingsVibration:'कंपन', settingsNight:'रात्रि मोड', settingsLanguage:'भाषा', settingsClose:'बंद करें',
+      resultText:'शाबाश 👏', backToMenu:'मुख्य स्क्रीन पर वापस',
+      charModalTitle:'🐾 पात्र चुनें', foodModalTitle:'🍽️ भोजन चुनें', okBtn:'ठीक',
+      charRabbit:'खरगोश', charMouse:'चूहा', charFrog:'मेंढक', charPanda:'पांडा',
+      charBear:'भालू', charLion:'शेर', charMonkey:'बंदर', charGorilla:'गोरिल्ला',
+      foodCarrot:'गाजर', foodApple:'सेब', foodBanana:'केला', foodGrape:'अंगूर',
+      foodStrawberry:'स्ट्रॉबेरी', foodBroccoli:'ब्रोकली', foodAvocado:'एवोकाडो', foodDonut:'डोनट',
+      proFeat1:'सभी पात्र', proFeat1s:'भालू, शेर, बंदर, गोरिल्ला',
+      proFeat2:'सभी भोजन', proFeat2s:'स्ट्रॉबेरी, ब्रोकली, एवोकाडो, डोनट',
+      proFeat3:'असीमित समय', proFeat3s:'120 के बजाय 999 मिनट',
+      proFeat4:'सुनहरी थीम', proFeat4s:'Pro के लिए विशेष रंग',
+      proFeat5:'फोकस कवच', proFeat5s:'हर 5 सत्रों में 2 कवच',
+      proFeat6:'Pro बैज', proFeat6s:'शीर्षक में सुनहरा बैज',
+      proFeat7:'क्लाउड बैकअप', proFeat7s:'आंकड़े निर्यात/आयात करें',
+      unitFood:'भोजन', unitProtein:'प्रोटीन',
+      timerMin:'मिनट', timerHour:'घंटा', timerSec:'सेकंड',
+      resultStudyAbandon:'आपने छोड़ दिया! श्रृंखला रीसेट।', resultSportAbandon:'आपने वर्कआउट बीच में रोक दिया!',
+      resultSuccess:'बहुत बढ़िया! +%d XP मिले!', resultShieldUsed:'कवच उपयोग हुआ, कोई दंड नहीं!',
+      customTimeHead:'⏱️ कस्टम समय', customTimePlaceholder:'समय', customTimeBtn:'शुरू करें',
+      customTimeHint:'कोई भी समय लिखें, तुरंत शुरू करें। (Pro: 999, मुफ्त: 120)',
+      tabDaily:'दैनिक', tabWeekly:'साप्ताहिक', tabMonthly:'मासिक', tabYearly:'वार्षिक',
+      roundLabel:'राउंड', breakLabel:'ब्रेक', breakShort:'छोटा ब्रेक', breakLong:'लंबा ब्रेक',
+      statLongest:'सबसे लंबी श्रृंखला', statTotalSessions:'कुल सत्र', statTotalMinutes:'कुल मिनट', statAvg:'औसत',
+      onlineTitle:'🌍 ऑनलाइन लीडरबोर्ड', onlineDesc:'दुनिया भर के खिलाड़ियों से प्रतिस्पर्धा करें',
+      onlineNamePlaceholder:'अपना नाम लिखें...', onlineSubmit:'स्कोर जमा करें',
+      onlineRank:'रैंक', onlineScore:'स्कोर', onlineEmpty:'अभी कोई स्कोर नहीं। पहले बनें!',
+      onlineNoName:'पहले अपना नाम लिखें।', onlineNoScore:'पहले एक सत्र पूरा करें!',
+      onlineSubmitted:'✅ स्कोर जमा हुआ!', onlineError:'❌ विफल: '
+    },
+    ru: {
+      heroStudyTitle:'Сосредоточьтесь и учитесь', heroStudyDesc:'Глубокая концентрация с сессиями в стиле Помодоро.',
+      heroSportTitle:'Время тренировки', heroSportDesc:'Высвободите энергию, вспотейте, достигните цели.',
+      modeStudy:'Учёба', modeSport:'Спорт', lblCharacter:'ПЕРСОНАЖ', lblFood:'ЕДА',
+      lblStreak:'СЕРИЯ', lblLevel:'УРОВЕНЬ', lblShield:'ЩИТ',
+      lblGoal:'ДНЕВНАЯ ЦЕЛЬ', lblWeek:'СТАТИСТИКА',
+      proTitle:'ПЕРЕЙТИ НА PRO', proDesc:'Все персонажи, еда и дополнения',
+      proOwned:'✅ PRO АКТИВЕН', proOwnedDesc:'Все дополнения разблокированы',
+      proBuy:'💳 Купить за $3', proRestore:'Восстановить покупки',
+      proStatusActive:'🎉 Pro активен!', proStatusOwned:'✅ Вы уже Pro', proStatusAllOpen:'Все дополнения разблокированы!',
+      proClose:'Закрыть', settingsTitle:'⚙️ Настройки', settingsSound:'Звуковые эффекты', settingsMusic:'Громкость музыки',
+      settingsVibration:'Вибрация', settingsNight:'Ночной режим', settingsLanguage:'Язык', settingsClose:'Закрыть',
+      resultText:'Молодец 👏', backToMenu:'На главный экран',
+      charModalTitle:'🐾 Выбрать персонажа', foodModalTitle:'🍽️ Выбрать еду', okBtn:'ОК',
+      charRabbit:'Кролик', charMouse:'Мышь', charFrog:'Лягушка', charPanda:'Панда',
+      charBear:'Медведь', charLion:'Лев', charMonkey:'Обезьяна', charGorilla:'Горилла',
+      foodCarrot:'Морковь', foodApple:'Яблоко', foodBanana:'Банан', foodGrape:'Виноград',
+      foodStrawberry:'Клубника', foodBroccoli:'Брокколи', foodAvocado:'Авокадо', foodDonut:'Пончик',
+      proFeat1:'Все персонажи', proFeat1s:'Медведь, Лев, Обезьяна, Горилла',
+      proFeat2:'Вся еда', proFeat2s:'Клубника, Брокколи, Авокадо, Пончик',
+      proFeat3:'Безлимитное время', proFeat3s:'999 мин вместо 120',
+      proFeat4:'Золотая тема', proFeat4s:'Эксклюзивные цвета для Pro',
+      proFeat5:'Щит фокуса', proFeat5s:'2 щита каждые 5 сессий',
+      proFeat6:'Значок Pro', proFeat6s:'Золотой значок в заголовке',
+      proFeat7:'Облачный бэкап', proFeat7s:'Экспорт/импорт статистики',
+      unitFood:'еда', unitProtein:'белок',
+      timerMin:'мин', timerHour:'ч', timerSec:'с',
+      resultStudyAbandon:'Вы сдались! Серия сброшена.', resultSportAbandon:'Вы прервали тренировку!',
+      resultSuccess:'Отлично! +%d XP!', resultShieldUsed:'Щит использован, без штрафа!',
+      customTimeHead:'⏱️ СВОЁ ВРЕМЯ', customTimePlaceholder:'Время', customTimeBtn:'Старт',
+      customTimeHint:'Введите любое время, начните сразу. (Pro: 999, бесплатно: 120)',
+      tabDaily:'День', tabWeekly:'Неделя', tabMonthly:'Месяц', tabYearly:'Год',
+      roundLabel:'РАУНД', breakLabel:'ПЕРЕРЫВ', breakShort:'Короткий перерыв', breakLong:'Длинный перерыв',
+      statLongest:'ЛУЧШАЯ СЕРИЯ', statTotalSessions:'ВСЕГО СЕССИЙ', statTotalMinutes:'ВСЕГО МИНУТ', statAvg:'СРЕДНЕЕ',
+      onlineTitle:'🌍 ОНЛАЙН-ЛИДЕРБОРД', onlineDesc:'Соревнуйтесь с игроками мира',
+      onlineNamePlaceholder:'Ваше имя...', onlineSubmit:'Отправить результат',
+      onlineRank:'МЕСТО', onlineScore:'СЧЁТ', onlineEmpty:'Пока нет результатов. Будьте первым!',
+      onlineNoName:'Сначала введите имя.', onlineNoScore:'Сначала завершите сессию!',
+      onlineSubmitted:'✅ Результат отправлен!', onlineError:'❌ Ошибка: '
+    },
+    fr: {
+      heroStudyTitle:'Concentrez-vous et apprenez', heroStudyDesc:'Concentration profonde avec des sessions Pomodoro.',
+      heroSportTitle:'Heure d\'entraînement', heroSportDesc:'Libérez votre énergie, transpirez, atteignez votre objectif.',
+      modeStudy:'Étude', modeSport:'Sport', lblCharacter:'PERSONNAGE', lblFood:'NOURRITURE',
+      lblStreak:'SÉRIE', lblLevel:'NIVEAU', lblShield:'BOUCLIER',
+      lblGoal:'OBJECTIF QUOTIDIEN', lblWeek:'STATISTIQUES',
+      proTitle:'PASSER À PRO', proDesc:'Tous les personnages, nourritures et extras',
+      proOwned:'✅ PRO ACTIF', proOwnedDesc:'Tous les extras débloqués',
+      proBuy:'💳 Acheter pour 3$', proRestore:'Restaurer les achats',
+      proStatusActive:'🎉 Pro actif !', proStatusOwned:'✅ Vous êtes déjà Pro', proStatusAllOpen:'Tous les extras débloqués !',
+      proClose:'Fermer', settingsTitle:'⚙️ Paramètres', settingsSound:'Effets sonores', settingsMusic:'Volume musique',
+      settingsVibration:'Vibration', settingsNight:'Mode nuit', settingsLanguage:'Langue', settingsClose:'Fermer',
+      resultText:'Bien joué 👏', backToMenu:'Retour à l\'accueil',
+      charModalTitle:'🐾 Choisir un personnage', foodModalTitle:'🍽️ Choisir un aliment', okBtn:'OK',
+      charRabbit:'Lapin', charMouse:'Souris', charFrog:'Grenouille', charPanda:'Panda',
+      charBear:'Ours', charLion:'Lion', charMonkey:'Singe', charGorilla:'Gorille',
+      foodCarrot:'Carotte', foodApple:'Pomme', foodBanana:'Banane', foodGrape:'Raisin',
+      foodStrawberry:'Fraise', foodBroccoli:'Brocoli', foodAvocado:'Avocat', foodDonut:'Donut',
+      proFeat1:'Tous les personnages', proFeat1s:'Ours, Lion, Singe, Gorille',
+      proFeat2:'Tous les aliments', proFeat2s:'Fraise, Brocoli, Avocat, Donut',
+      proFeat3:'Temps illimité', proFeat3s:'999 min au lieu de 120',
+      proFeat4:'Thème doré', proFeat4s:'Couleurs exclusives pour Pro',
+      proFeat5:'Bouclier de focus', proFeat5s:'2 boucliers toutes les 5 sessions',
+      proFeat6:'Badge Pro', proFeat6s:'Badge doré dans le titre',
+      proFeat7:'Sauvegarde cloud', proFeat7s:'Exporter/importer les statistiques',
+      unitFood:'nourriture', unitProtein:'protéine',
+      timerMin:'min', timerHour:'h', timerSec:'s',
+      resultStudyAbandon:'Vous avez abandonné ! Série réinitialisée.', resultSportAbandon:'Vous avez coupé l\'entraînement !',
+      resultSuccess:'Génial ! +%d XP gagnés !', resultShieldUsed:'Bouclier utilisé, pas de pénalité !',
+      customTimeHead:'⏱️ TEMPS PERSONNALISÉ', customTimePlaceholder:'Temps', customTimeBtn:'Démarrer',
+      customTimeHint:'Entrez n\'importe quel temps, démarrez instantanément. (Pro: 999, gratuit: 120)',
+      tabDaily:'Quotidien', tabWeekly:'Hebdo', tabMonthly:'Mensuel', tabYearly:'Annuel',
+      roundLabel:'TOUR', breakLabel:'PAUSE', breakShort:'Pause courte', breakLong:'Pause longue',
+      statLongest:'MEILLEURE SÉRIE', statTotalSessions:'TOTAL SESSIONS', statTotalMinutes:'TOTAL MINUTES', statAvg:'MOYENNE',
+      onlineTitle:'🌍 CLASSEMENT EN LIGNE', onlineDesc:'Affrontez des joueurs du monde entier',
+      onlineNamePlaceholder:'Votre nom...', onlineSubmit:'Soumettre le score',
+      onlineRank:'RANG', onlineScore:'SCORE', onlineEmpty:'Aucun score encore. Soyez le premier !',
+      onlineNoName:'Entrez d\'abord votre nom.', onlineNoScore:'Terminez d\'abord une session !',
+      onlineSubmitted:'✅ Score soumis !', onlineError:'❌ Échec : '
+    }
+  };
+
+  const LANGS = [
+    { code:'tr', label:'🇹🇷 TR' }, { code:'en', label:'🇬🇧 EN' }, { code:'es', label:'🇪🇸 ES' },
+    { code:'de', label:'🇩🇪 DE' }, { code:'ar', label:'🇸🇦 AR' }, { code:'zh', label:'🇨🇳 ZH' },
+    { code:'hi', label:'🇮🇳 HI' }, { code:'ru', label:'🇷🇺 RU' }, { code:'fr', label:'🇫🇷 FR' }
+  ];
+
+  const AMBIENTS = [
+    { id:'none', icon:'🔇', label:{ tr:'Sessiz', en:'Silent', es:'Silencio', de:'Stumm', ar:'صامت', zh:'静音', hi:'मौन', ru:'Тишина', fr:'Silencieux' } },
+    { id:'rain', icon:'🌧️', label:{ tr:'Yağmur', en:'Rain', es:'Lluvia', de:'Regen', ar:'مطر', zh:'雨', hi:'बारिश', ru:'Дождь', fr:'Pluie' } },
+    { id:'lofi', icon:'🎵', label:{ tr:'Lo-fi', en:'Lo-fi', es:'Lo-fi', de:'Lo-fi', ar:'لو-فاي', zh:'Lo-fi', hi:'Lo-fi', ru:'Lo-fi', fr:'Lo-fi' } },
+    { id:'white', icon:'⚪', label:{ tr:'Beyaz gürültü', en:'White noise', es:'Ruido blanco', de:'Weißes Rauschen', ar:'ضجيج أبيض', zh:'白噪音', hi:'सफेद शोर', ru:'Белый шум', fr:'Bruit blanc' } },
+    { id:'forest', icon:'🌲', label:{ tr:'Orman', en:'Forest', es:'Bosque', de:'Wald', ar:'غابة', zh:'森林', hi:'जंगल', ru:'Лес', fr:'Forêt' } }
+  ];
+
+  const TAGS = {
+    calisma: ['Matematik','Fizik','Okuma','Yazma','Kodlama','Dil','Genel'],
+    spor: ['Kardiyo','Ağırlık','HIIT','Yoga','Koşu','Bisiklet','Genel']
+  };
+
+  const STATE = {
+    lang:'tr', isNight:false, isPro:false,
+    soundLevel:80, musicLevel:60, vibrationOn:true,
+    ambient:'none',
+    shortBreak:5, longBreak:15, rounds:4,
+    currentMode:'calisma', selectedCharacter:'rabbit', selectedFood:'carrot',
+    selectedTag:'Genel', sessionNote:'',
+    streak:0, longestStreak:0, totalSessions:0, totalMinutes:0,
+    xp:0, level:1, shields:0,
+    lastSessionAt:0, abandonedCount:0,
+    dailyGoalMinutes:25, dailyMinutesDone:0, dailyDate:'',
+    weeklyXp:[0,0,0,0,0,0,0],
+    dailyStats: [], weeklyStats: [], monthlyStats: [], yearlyStats: [],
+    chartPeriod:'daily',
+    aiProvider:'none', aiProxyUrl:'',
+    currentRound:0, inBreak:false, currentBreakType:'short',
+    onlineName:''
+  };
+
+  function todayStr() {
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  function weekStr(date) {
+    const d = new Date(date);
+    d.setHours(0,0,0,0);
+    d.setDate(d.getDate() + 3 - ((d.getDay()+6)%7));
+    const week1 = new Date(d.getFullYear(), 0, 4);
+    const weekNum = 1 + Math.round(((d - week1)/86400000 - 3 + ((week1.getDay()+6)%7))/7);
+    return d.getFullYear() + '-W' + String(weekNum).padStart(2,'0');
+  }
+  function monthStr(date) {
+    const d = new Date(date);
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0');
+  }
+  function yearStr(date) { return String(new Date(date).getFullYear()); }
+
+  function loadState() {
+    try {
+      STATE.lang = localStorage.getItem('lang') || 'tr';
+      if (!TRANSLATIONS[STATE.lang]) STATE.lang = 'tr';
+      STATE.isNight = localStorage.getItem('nightMode') === '1';
+      STATE.isPro = localStorage.getItem('proMode') === '1';
+      STATE.soundLevel = parseInt(localStorage.getItem('soundLevel') || '80', 10);
+      STATE.musicLevel = parseInt(localStorage.getItem('musicLevel') || '60', 10);
+      STATE.vibrationOn = localStorage.getItem('vibration') !== '0';
+      STATE.ambient = localStorage.getItem('ambient') || 'none';
+      STATE.shortBreak = parseInt(localStorage.getItem('shortBreak') || '5', 10);
+      STATE.longBreak = parseInt(localStorage.getItem('longBreak') || '15', 10);
+      STATE.rounds = parseInt(localStorage.getItem('rounds') || '4', 10);
+      STATE.currentMode = localStorage.getItem('mode') || 'calisma';
+      STATE.selectedCharacter = localStorage.getItem('character') || 'rabbit';
+      STATE.selectedFood = localStorage.getItem('food') || 'carrot';
+      STATE.selectedTag = localStorage.getItem('selectedTag') || 'Genel';
+      STATE.sessionNote = localStorage.getItem('sessionNote') || '';
+      STATE.streak = parseInt(localStorage.getItem('streak') || '0', 10);
+      STATE.longestStreak = parseInt(localStorage.getItem('longestStreak') || '0', 10);
+      STATE.totalSessions = parseInt(localStorage.getItem('totalSessions') || '0', 10);
+      STATE.totalMinutes = parseFloat(localStorage.getItem('totalMinutes') || '0');
+      STATE.xp = parseInt(localStorage.getItem('xp') || '0', 10);
+      STATE.level = parseInt(localStorage.getItem('level') || '1', 10);
+      STATE.shields = parseInt(localStorage.getItem('shields') || '0', 10);
+      STATE.abandonedCount = parseInt(localStorage.getItem('abandonedCount') || '0', 10);
+      STATE.lastSessionAt = parseInt(localStorage.getItem('lastSessionAt') || '0', 10);
+      STATE.dailyGoalMinutes = parseFloat(localStorage.getItem('dailyGoalMinutes') || '25');
+      STATE.onlineName = localStorage.getItem('onlineName') || '';
+      const d = todayStr();
+      if (localStorage.getItem('dailyDate') !== d) {
+        STATE.dailyMinutesDone = 0;
+        localStorage.setItem('dailyDate', d);
+      } else {
+        STATE.dailyMinutesDone = parseFloat(localStorage.getItem('dailyMinutesDone') || '0');
+      }
+      STATE.dailyDate = localStorage.getItem('dailyDate') || d;
+      try {
+        const w = JSON.parse(localStorage.getItem('weeklyXp') || '[0,0,0,0,0,0,0]');
+        if (Array.isArray(w) && w.length === 7) STATE.weeklyXp = w;
+      } catch(e) {}
+      try { STATE.dailyStats = JSON.parse(localStorage.getItem('dailyStats') || '[]'); } catch(e) { STATE.dailyStats = []; }
+      try { STATE.weeklyStats = JSON.parse(localStorage.getItem('weeklyStats') || '[]'); } catch(e) { STATE.weeklyStats = []; }
+      try { STATE.monthlyStats = JSON.parse(localStorage.getItem('monthlyStats') || '[]'); } catch(e) { STATE.monthlyStats = []; }
+      try { STATE.yearlyStats = JSON.parse(localStorage.getItem('yearlyStats') || '[]'); } catch(e) { STATE.yearlyStats = []; }
+      STATE.chartPeriod = localStorage.getItem('chartPeriod') || 'daily';
+      STATE.aiProvider = localStorage.getItem('aiProvider') || 'none';
+      STATE.aiProxyUrl = localStorage.getItem('aiProxyUrl') || '';
+    } catch(e) {}
+  }
+  function saveState() {
+    try {
+      localStorage.setItem('lang', STATE.lang);
+      localStorage.setItem('nightMode', STATE.isNight ? '1' : '0');
+      localStorage.setItem('proMode', STATE.isPro ? '1' : '0');
+      localStorage.setItem('soundLevel', String(STATE.soundLevel));
+      localStorage.setItem('musicLevel', String(STATE.musicLevel));
+      localStorage.setItem('vibration', STATE.vibrationOn ? '1' : '0');
+      localStorage.setItem('ambient', STATE.ambient);
+      localStorage.setItem('shortBreak', String(STATE.shortBreak));
+      localStorage.setItem('longBreak', String(STATE.longBreak));
+      localStorage.setItem('rounds', String(STATE.rounds));
+      localStorage.setItem('mode', STATE.currentMode);
+      localStorage.setItem('character', STATE.selectedCharacter);
+      localStorage.setItem('food', STATE.selectedFood);
+      localStorage.setItem('selectedTag', STATE.selectedTag);
+      localStorage.setItem('sessionNote', STATE.sessionNote);
+      localStorage.setItem('streak', String(STATE.streak));
+      localStorage.setItem('longestStreak', String(STATE.longestStreak));
+      localStorage.setItem('totalSessions', String(STATE.totalSessions));
+      localStorage.setItem('totalMinutes', String(STATE.totalMinutes));
+      localStorage.setItem('xp', String(STATE.xp));
+      localStorage.setItem('level', String(STATE.level));
+      localStorage.setItem('shields', String(STATE.shields));
+      localStorage.setItem('abandonedCount', String(STATE.abandonedCount));
+      localStorage.setItem('lastSessionAt', String(STATE.lastSessionAt));
+      localStorage.setItem('dailyGoalMinutes', String(STATE.dailyGoalMinutes));
+      localStorage.setItem('dailyMinutesDone', String(STATE.dailyMinutesDone));
+      localStorage.setItem('dailyDate', STATE.dailyDate);
+      localStorage.setItem('weeklyXp', JSON.stringify(STATE.weeklyXp));
+      localStorage.setItem('dailyStats', JSON.stringify(STATE.dailyStats));
+      localStorage.setItem('weeklyStats', JSON.stringify(STATE.weeklyStats));
+      localStorage.setItem('monthlyStats', JSON.stringify(STATE.monthlyStats));
+      localStorage.setItem('yearlyStats', JSON.stringify(STATE.yearlyStats));
+      localStorage.setItem('chartPeriod', STATE.chartPeriod);
+      localStorage.setItem('aiProvider', STATE.aiProvider);
+      localStorage.setItem('aiProxyUrl', STATE.aiProxyUrl);
+      localStorage.setItem('onlineName', STATE.onlineName);
+    } catch(e) {}
+  }
+  function t(key) { return (TRANSLATIONS[STATE.lang] && TRANSLATIONS[STATE.lang][key]) || TRANSLATIONS.tr[key] || key; }
+
+  function recordSessionStats(xpGain, minutes, tag, note) {
+    const now = Date.now();
+    const dayKey = todayStr();
+    const wKey = weekStr(now);
+    const mKey = monthStr(now);
+    const yKey = yearStr(now);
+    function upsert(arr, keyField, keyVal, xp, min) {
+      let entry = arr.find(e => e[keyField] === keyVal);
+      if (!entry) { entry = {}; entry[keyField] = keyVal; entry.xp = 0; entry.minutes = 0; arr.push(entry); }
+      entry.xp += xp; entry.minutes += min;
+    }
+    upsert(STATE.dailyStats, 'date', dayKey, xpGain, minutes);
+    upsert(STATE.weeklyStats, 'week', wKey, xpGain, minutes);
+    upsert(STATE.monthlyStats, 'month', mKey, xpGain, minutes);
+    upsert(STATE.yearlyStats, 'year', yKey, xpGain, minutes);
+    STATE.weeklyXp.shift();
+    STATE.weeklyXp.push(xpGain);
+    STATE.totalSessions += 1;
+    STATE.totalMinutes += minutes;
+    if (STATE.streak > STATE.longestStreak) STATE.longestStreak = STATE.streak;
+  }
+
+  /* ============ AI (Proxy) ============ */
+  const AIClient = (function() {
+    const SYSTEM_PROMPT = "Sen KE.Gaming uygulamasının AI koçusun. Kısa (en fazla 2 cümle), motive edici, samimi ama abartısız yanıtlar ver. Emoji kullanma. Kullanıcının diline göre yanıt ver.";
+
+    async function chat(userMessage, context) {
+      const provider = STATE.aiProvider;
+      if (!provider || provider === 'none' || !STATE.aiProxyUrl) return { ok:false, error:'AI kapalı veya proxy yok' };
+      const fullPrompt = buildContext(userMessage, context);
+      try {
+        const res = await fetch(STATE.aiProxyUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ system: SYSTEM_PROMPT, user: fullPrompt, lang: STATE.lang })
+        });
+        if (!res.ok) return { ok:false, error:'Proxy: ' + res.status };
+        const data = await res.json();
+        const text = data.text || (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+        return { ok:true, text: String(text).trim() };
+      } catch (e) {
+        return { ok:false, error: 'Ağ hatası: ' + (e.message || 'bilinmiyor') };
+      }
+    }
+
+    function buildContext(userMessage, ctx) {
+      const hour = new Date().getHours();
+      const period = hour < 6 ? 'gece' : hour < 12 ? 'sabah' : hour < 18 ? 'öğleden sonra' : hour < 23 ? 'akşam' : 'gece';
+      const lines = [
+        'Kullanıcı durumu:',
+        '- Saat dilimi: ' + period,
+        '- Mod: ' + (STATE.currentMode === 'spor' ? 'Spor' : 'Çalışma'),
+        '- Seri: ' + STATE.streak + ' gün',
+        '- Seviye: ' + STATE.level + ' (' + STATE.xp + ' XP)',
+        '- Kalkan: ' + STATE.shields,
+        '- Günlük hedef: ' + STATE.dailyMinutesDone.toFixed(1) + '/' + STATE.dailyGoalMinutes + ' dk',
+        '- Dil: ' + STATE.lang,
+        '- Etiket: ' + STATE.selectedTag,
+        '- Seans notu: ' + (STATE.sessionNote || 'yok')
+      ];
+      if (ctx && ctx.type === 'end') lines.push('- Seans yeni bitti. ' + (ctx.won ? 'Başarıyla tamamlandı.' : 'Yarıda bırakıldı.'));
+      lines.push('');
+      lines.push('Kullanıcı mesajı: ' + userMessage);
+      return lines.join('\n');
+    }
+
+    function isConfigured() { return !!(STATE.aiProvider && STATE.aiProvider !== 'none' && STATE.aiProxyUrl); }
+    return { chat, isConfigured };
+  })();
+
+  /* ============ AI KOÇ FALLBACK ============ */
+  const AICoach = (function() {
+    const messages = {
+      tr: { firstSession:'Merhaba! Bugün ilk seansına başlamaya ne dersin?', streakLow:'Serin {s} gün. Bir seans daha yaparsan serini büyütebilirsin!', streakHigh:'Harika gidiyorsun! {s} günlük serin var.', goalNear:'Günlük hedefinin %{p} kadarını tamamladın. Az kaldı!', goalDone:'Günlük hedefini tamamladın 🎉', morning:'Günaydın! Sabah seansları en verimli olanlardır.', afternoon:'Öğleden sonra enerjini toplamak için kısa bir seans iyi gelir.', evening:'Akşam seansı ile günü kapat.', night:'Gece geç saatte. Kısa bir seans yapıp dinlenmeye geç.', shieldEmpty:'Kalkanın yok. Yarım bırakırsan serin sıfırlanır.', shieldFull:'{s} kalkanın var. Yarım bırakma durumunda seni korur.' },
+      en: { firstSession:'Hello! How about starting your first session today?', streakLow:'Your streak is {s} days. One more session!', streakHigh:'You are doing great! {s} day streak.', goalNear:'You completed {p}% of your daily goal. Almost there!', goalDone:'You completed your daily goal 🎉', morning:'Good morning! Morning sessions are productive.', afternoon:'A short session in the afternoon helps.', evening:'Close the day with an evening session.', night:'It is late. Do a short session and rest.', shieldEmpty:'You have no shield. Abandon resets streak.', shieldFull:'You have {s} shields.' },
+      es: { firstSession:'¡Hola! ¿Empezamos tu primera sesión?', streakLow:'Racha de {s} días. ¡Una sesión más!', streakHigh:'¡Genial! Racha de {s} días.', goalNear:'Completaste el {p}% de tu meta. ¡Casi!', goalDone:'¡Meta diaria completada 🎉', morning:'¡Buenos días! Las sesiones matutinas son productivas.', afternoon:'Una sesión corta por la tarde ayuda.', evening:'Cierra el día con una sesión nocturna.', night:'Es tarde. Sesión corta y descanso.', shieldEmpty:'No tienes escudo. Abandonar reinicia la racha.', shieldFull:'Tienes {s} escudos.' },
+      de: { firstSession:'Hallo! Wie wäre es mit deiner ersten Sitzung?', streakLow:'Serie {s} Tage. Noch eine Sitzung!', streakHigh:'Super! {s} Tage Serie.', goalNear:'Du hast {p}% deines Tagesziels erreicht.', goalDone:'Tagesziel erreicht 🎉', morning:'Guten Morgen! Morgens produktiv.', afternoon:'Kurze Sitzung am Nachmittag hilft.', evening:'Beende den Tag mit einer Abendsitzung.', night:'Es ist spät. Kurze Sitzung und Ruhe.', shieldEmpty:'Kein Schild. Abbruch setzt Serie zurück.', shieldFull:'Du hast {s} Schilde.' },
+      ar: { firstSession:'مرحباً! هل نبدأ جلستك الأولى؟', streakLow:'سلسلتك {s} أيام. جلسة أخرى!', streakHigh:'رائع! سلسلة {s} أيام.', goalNear:'أكملت {p}% من هدفك اليومي.', goalDone:'أكملت هدفك اليومي 🎉', morning:'صباح الخير! جلسات الصباح منتجة.', afternoon:'جلسة قصيرة بعد الظهر تساعد.', evening:'أنهِ يومك بجلسة مسائية.', night:'الوقت متأخر. جلسة قصيرة واسترح.', shieldEmpty:'ليس لديك درع. الانسحاب يصفر السلسلة.', shieldFull:'لديك {s} دروع.' },
+      zh: { firstSession:'你好！今天开始第一次专注吗？', streakLow:'连续 {s} 天。再来一次！', streakHigh:'太棒了！连续 {s} 天。', goalNear:'已完成每日目标的 {p}%。快到了！', goalDone:'你完成了每日目标 🎉', morning:'早上好！早晨效率最高。', afternoon:'下午来个短专注提提神。', evening:'用晚间专注结束一天。', night:'夜深了，短专注后休息吧。', shieldEmpty:'没有护盾，放弃会重置连续。', shieldFull:'你有 {s} 个护盾。' },
+      hi: { firstSession:'नमस्ते! आज पहला सत्र शुरू करें?', streakLow:'आपकी श्रृंखला {s} दिन है। एक और सत्र!', streakHigh:'बहुत बढ़िया! {s} दिन की श्रृंखला।', goalNear:'आपने दैनिक लक्ष्य का {p}% पूरा किया।', goalDone:'आपने दैनिक लक्ष्य पूरा किया 🎉', morning:'सुप्रभात! सुबह के सत्र सबसे उत्पादक हैं।', afternoon:'दोपहर में छोटा सत्र मदद करता है।', evening:'शाम के सत्र से दिन खत्म करें।', night:'रात हो गई। छोटा सत्र करें और आराम करें।', shieldEmpty:'कोई कवच नहीं। छोड़ने पर श्रृंखला रीसेट।', shieldFull:'आपके पास {s} कवच हैं।' },
+      ru: { firstSession:'Привет! Начнём первую сессию?', streakLow:'Серия {s} дней. Ещё одну сессию!', streakHigh:'Отлично! Серия {s} дней.', goalNear:'Вы выполнили {p}% дневной цели.', goalDone:'Дневная цель выполнена 🎉', morning:'Доброе утро! Утренние сессии продуктивны.', afternoon:'Короткая сессия днём поможет.', evening:'Завершите день вечерней сессией.', night:'Поздно. Короткая сессия и отдых.', shieldEmpty:'Нет щита. Отмена сбросит серию.', shieldFull:'У вас {s} щитов.' },
+      fr: { firstSession:'Bonjour ! On commence une première session ?', streakLow:'Série de {s} jours. Encore une !', streakHigh:'Bravo ! Série de {s} jours.', goalNear:'Vous avez fait {p}% de l\'objectif.', goalDone:'Objectif quotidien atteint 🎉', morning:'Bonjour ! Les sessions matinales sont productives.', afternoon:'Une session courte l\'après-midi aide.', evening:'Terminez la journée par une session du soir.', night:'Il est tard. Session courte et repos.', shieldEmpty:'Pas de bouclier. Abandonner réinitialise.', shieldFull:'Vous avez {s} boucliers.' }
+    };
+    function getMsg() {
+      const lang = STATE.lang || 'tr';
+      const M = messages[lang] || messages.tr;
+      const hour = new Date().getHours();
+      if (STATE.streak >= 5) return M.streakHigh.replace('{s}', STATE.streak);
+      if (STATE.dailyMinutesDone >= STATE.dailyGoalMinutes) return M.goalDone;
+      if (STATE.dailyMinutesDone > 0) {
+        const p = Math.min(100, Math.round(STATE.dailyMinutesDone / STATE.dailyGoalMinutes * 100));
+        if (p >= 60) return M.goalNear.replace('{p}', p);
+      }
+      if (STATE.shields === 0 && STATE.abandonedCount > 0) return M.shieldEmpty;
+      if (STATE.shields > 0) return M.shieldFull.replace('{s}', STATE.shields);
+      if (hour < 6) return M.night;
+      if (hour < 12) return M.morning;
+      if (hour < 18) return M.afternoon;
+      if (hour < 23) return M.evening;
+      return M.night;
+    }
+    return { getMsg };
+  })();
+
+  /* ============ IAP ============ */
+  const IAP = (function() {
+    const isNative = !!(window.Capacitor && window.Capacitor.Plugins);
+    return {
+      available() { return isNative; },
+      async buyPro() {
+        if (!isNative) return { ok:false, reason:'web' };
+        try {
+          const IAPPlugin = window.Capacitor.Plugins.InAppPurchases;
+          if (!IAPPlugin) return { ok:false, reason:'plugin-missing' };
+          const res = await IAPPlugin.purchase({ productId:'pro_mode_3usd', productType:'inapp' });
+          return { ok:true, res };
+        } catch (e) { return { ok:false, reason:e.message || 'error' }; }
+      },
+      async restore() {
+        if (!isNative) return { ok:false, reason:'web' };
+        try {
+          const IAPPlugin = window.Capacitor.Plugins.InAppPurchases;
+          if (!IAPPlugin) return { ok:false, reason:'plugin-missing' };
+          const res = await IAPPlugin.restorePurchases();
+          const hasPro = (res.purchases || []).some(p => p.productId === 'pro_mode_3usd');
+          return { ok:hasPro, res };
+        } catch (e) { return { ok:false, reason:e.message || 'error' }; }
+      }
+    };
+  })();
+
+  /* ============ ONLINE ============ */
+  const Online = (function() {
+    let myName = '';
+    let listeners = [];
+    let initialized = false;
+
+    function init() {
+      if (initialized) return;
+      initialized = true;
+      const nameInput = document.getElementById('onlineName');
+      const submitBtn = document.getElementById('onlineSubmit');
+      const statusEl = document.getElementById('onlineStatus');
+      const listEl = document.getElementById('onlineList');
+      myName = STATE.onlineName || '';
+      if (nameInput) {
+        nameInput.value = myName;
+        nameInput.placeholder = t('onlineNamePlaceholder');
+      }
+      if (submitBtn) {
+        submitBtn.textContent = t('onlineSubmit');
+        submitBtn.addEventListener('click', () => {
+          const name = (nameInput ? nameInput.value.trim() : '') || '';
+          if (!name) { showStatus(t('onlineNoName'), true); return; }
+          if (name.length > 20) { showStatus(t('onlineNoName'), true); return; }
+          myName = name;
+          STATE.onlineName = name;
+          saveState();
+          submitScore();
+        });
+      }
+      if (!firebaseReady || !db) {
+        if (statusEl) statusEl.classList.add('off');
+        if (listEl) listEl.innerHTML = '<div class="online-empty">' + (STATE.lang === 'tr' ? 'Online mod için Ayarlar → Firebase Config gir.' : 'Enter Firebase Config in Settings for online mode.') + '</div>';
+        return;
+      }
+      if (statusEl) statusEl.classList.remove('off');
+      try {
+        const ref = db.ref('leaderboard').orderByChild('score').limitToLast(50);
+        const cb = ref.on('value', (snapshot) => {
+          const rows = [];
+          snapshot.forEach(child => {
+            const v = child.val();
+            if (v && v.name && typeof v.score === 'number') rows.push({ name: v.name, score: v.score });
+          });
+          rows.sort((a, b) => b.score - a.score);
+          renderLeaderboard(rows);
+        }, (error) => {
+          console.error('Leaderboard error:', error);
+          if (statusEl) statusEl.classList.add('off');
+        });
+        listeners.push({ ref, cb });
+      } catch(e) {
+        console.error('Online init:', e);
+        if (statusEl) statusEl.classList.add('off');
+      }
+    }
+
+    function reinit() {
+      try { listeners.forEach(l => { try { l.ref.off('value', l.cb); } catch(e) {} }); } catch(e) {}
+      listeners = [];
+      initialized = false;
+      init();
+    }
+
+    function submitScore() {
+      if (!firebaseReady || !db) { showStatus(t('onlineError') + 'Firebase yok', true); return; }
+      const score = STATE.xp || 0;
+      if (score <= 0) { showStatus(t('onlineNoScore'), true); return; }
+      const btn = document.getElementById('onlineSubmit');
+      if (btn) btn.disabled = true;
+      try {
+        db.ref('leaderboard').orderByChild('name').equalTo(myName).once('value', snapshot => {
+          if (snapshot.exists()) {
+            snapshot.forEach(child => {
+              child.ref.update({ score: score, timestamp: firebase.database.ServerValue.TIMESTAMP });
+            });
+          } else {
+            db.ref('leaderboard').push({ name: myName, score: score, timestamp: firebase.database.ServerValue.TIMESTAMP });
+          }
+          showStatus(t('onlineSubmitted'), false);
+          if (btn) btn.disabled = false;
+        }, (error) => {
+          showStatus(t('onlineError') + error.message, true);
+          if (btn) btn.disabled = false;
+        });
+      } catch(e) {
+        showStatus(t('onlineError') + e.message, true);
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function renderLeaderboard(rows) {
+      const list = document.getElementById('onlineList');
+      if (!list) return;
+      if (rows.length === 0) {
+        list.innerHTML = '<div class="online-empty">' + t('onlineEmpty') + '</div>';
+        return;
+      }
+      list.innerHTML = '';
+      rows.forEach((r, i) => {
+        const div = document.createElement('div');
+        div.className = 'online-row' + (r.name === myName ? ' me' : '');
+        div.innerHTML = '<span class="online-rank">#' + (i+1) + '</span>'
+          + '<span class="online-row-name">' + escapeHtml(r.name) + '</span>'
+          + '<span class="online-row-score">' + r.score + ' XP</span>';
+        list.appendChild(div);
+      });
+    }
+
+    function showStatus(msg, isError) {
+      const list = document.getElementById('onlineList');
+      if (!list) return;
+      const existing = list.querySelector('.online-status-msg');
+      if (existing) existing.remove();
+      const div = document.createElement('div');
+      div.className = 'online-empty online-status-msg';
+      div.style.color = isError ? '#f44336' : '#4caf50';
+      div.textContent = msg;
+      list.insertBefore(div, list.firstChild);
+      setTimeout(() => div.remove(), 3000);
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function refreshLabels() {
+      const title = document.getElementById('onlineTitle');
+      const submit = document.getElementById('onlineSubmit');
+      const nameInput = document.getElementById('onlineName');
+      if (title) title.textContent = t('onlineTitle');
+      if (submit) submit.textContent = t('onlineSubmit');
+      if (nameInput) nameInput.placeholder = t('onlineNamePlaceholder');
+      const list = document.getElementById('onlineList');
+      if (list && list.querySelector('.online-empty') && !list.querySelector('.online-row')) {
+        if (firebaseReady) {
+          list.innerHTML = '<div class="online-empty">' + t('onlineEmpty') + '</div>';
+        }
+      }
+    }
+
+    return { init, reinit, submitScore, refreshLabels };
+  })();
+
+  /* ============ BİLDİRİM ============ */
+  function requestNotificationPermission() {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try { Notification.requestPermission(); } catch(e) {}
+    }
+  }
+  function sendNotification(title, body) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    try { new Notification(title, { body, icon:'' }); } catch(e) {}
+  }
+
+  /* ============ DOM ============ */
+  const $ = id => document.getElementById(id);
+  const gameWrap=$('gameWrap'), canvas=$('game'), ctx=canvas.getContext('2d',{alpha:false});
+  const splashScreen=$('splashScreen'), centerTimer=$('centerTimer'), roundInfo=$('roundInfo'),
+        bigClock=$('bigClock'), dateText=$('dateText'),
+        mainScreen=$('mainScreen'), overlay=$('overlay'), pauseBtn=$('pauseBtn'),
+        fullscreenBtn=$('fullscreenBtn'), nightBtn=$('nightBtn'), settingsBtn=$('mainSettingsBtn'),
+        againBtn=$('againBtn'), shareBtn=$('shareBtn'), backBtn=$('back'),
+        resultTitle=$('resultTitle'), resultSub=$('resultSub'), resultAI=$('resultAI'), resultMeta=$('resultMeta'), resultImg=$('resultImg'),
+        heroTitle=$('heroTitle'), heroDesc=$('heroDesc'),
+        modeStudyLabel=$('modeStudyLabel'), modeSportLabel=$('modeSportLabel'),
+        lblCharacter=$('lblCharacter'), lblFood=$('lblFood'), lblStreak=$('lblStreak'),
+        lblLevel=$('lblLevel'), lblShield=$('lblShield'),
+        streakVal=$('streakVal'), levelVal=$('levelVal'), shieldVal=$('shieldVal'),
+        lblGoal=$('lblGoal'), goalVal=$('goalVal'), goalFill=$('goalFill'),
+        lblWeek=$('lblWeek'), weekChart=$('weekChart'), detailStats=$('detailStats'),
+        aiMsg=$('aiMsg'), aiStatusDot=$('aiStatusDot'),
+        characterBox=$('characterBox'), characterValue=$('characterValue'),
+        foodBox=$('foodBox'), foodValue=$('foodValue'),
+        characterModal=$('characterModal'), characterGrid=$('characterGrid'), characterClose=$('characterClose'),
+        foodModal=$('foodModal'), foodGrid=$('foodGrid'), foodClose=$('foodClose'),
+        proBanner=$('proBanner'), proTitle=$('proTitle'), proDesc=$('proDesc'), proPrice=$('proPrice'),
+        proModal=$('proModal'), proBuyBtn=$('proBuyBtn'), proRestoreBtn=$('proRestoreBtn'),
+        proStatus=$('proStatus'), proClose=$('proClose'), webWarn=$('webWarn'),
+        privacyModal=$('privacyModal'), privacyClose=$('privacyClose'), privacyRow=$('privacyRow'),
+        settingsModal=$('settingsModal'), settingsClose=$('settingsClose'),
+        soundSlider=$('soundSlider'), musicSlider=$('musicSlider'),
+        vibrationToggle=$('vibrationToggle'), nightToggle=$('nightToggle'),
+        ambientGrid=$('ambientGrid'), shortBreakInput=$('shortBreakInput'), longBreakInput=$('longBreakInput'), roundsInput=$('roundsInput'),
+        aiProvider=$('aiProvider'), aiProxyUrl=$('aiProxyUrl'), aiHint=$('aiHint'), aiWarn=$('aiWarn'), aiTestBtn=$('aiTestBtn'), aiResult=$('aiResult'),
+        firebaseConfigInput=$('firebaseConfigInput'), firebaseSaveBtn=$('firebaseSaveBtn'), firebaseResult=$('firebaseResult'),
+        customTimeInput=$('customTimeInput'), customTimeUnit=$('customTimeUnit'), customTimeStart=$('customTimeStart'),
+        customTimeHint=$('customTimeHint'),
+        chartTabs=$('chartTabs'), tagRow=$('tagRow'), sessionNote=$('sessionNote');
+
+  const CHARACTERS = [
+    {id:'rabbit',icon:'🐰',pro:false},{id:'mouse',icon:'🐭',pro:false},
+    {id:'frog',icon:'🐸',pro:false},{id:'panda',icon:'🐼',pro:false},
+    {id:'bear',icon:'🐻',pro:true},{id:'lion',icon:'🦁',pro:true},
+    {id:'monkey',icon:'🐵',pro:true},{id:'gorilla',icon:'🦍',pro:true}
+  ];
+  const FOODS = [
+    {id:'carrot',icon:'🥕',pro:false},{id:'apple',icon:'🍎',pro:false},
+    {id:'banana',icon:'🍌',pro:false},{id:'grape',icon:'🍇',pro:false},
+    {id:'strawberry',icon:'🍓',pro:true},{id:'broccoli',icon:'🥦',pro:true},
+    {id:'avocado',icon:'🥑',pro:true},{id:'donut',icon:'🍩',pro:true}
+  ];
+  const CHAR_DESC = {
+    rabbit:'Tatlı, hızlı, sevimli', mouse:'Küçük ama zeki', frog:'Sakin ve neşeli', panda:'Rahat, huzurlu',
+    bear:'Güçlü ve koruyucu', lion:'Cesur, lider ruhlu', monkey:'Enerjik, muzip', gorilla:'Güçlü, sakin dev'
+  };
+  const FOOD_DESC = {
+    carrot:'Çıtır, enerjik', apple:'Sağlıklı, tatlı', banana:'Pratik, enerjik', grape:'Ferahlatıcı',
+    strawberry:'Tatlı, romantik', broccoli:'Sağlıklı, güçlü', avocado:'Kremsi, besleyici', donut:'Tatlı kaçamak'
+  };
+  const getCharName = c => t('char'+c.id.charAt(0).toUpperCase()+c.id.slice(1));
+  const getFoodName = f => t('food'+f.id.charAt(0).toUpperCase()+f.id.slice(1));
+
+  /* ============ SVG KARAKTERLER ============ */
+  const SVG_CHARS = {
+    rabbit: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="rbBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#f0f0f0"/>
+          <stop offset="100%" stop-color="#d8d8d8"/>
+        </radialGradient>
+        <radialGradient id="rbHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#e4e4e4"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="16" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <circle cx="22" cy="72" r="6" fill="#f5f5f5"/>
+      <ellipse cx="42" cy="70" rx="17" ry="16" fill="url(#rbBody)"/>
+      <ellipse cx="42" cy="73" rx="10" ry="9" fill="rgba(255,255,255,0.9)"/>
+      <path d="M 42 38 Q 36 18 40 8 Q 48 18 52 40 Z" fill="#f8f8f8" stroke="#e0e0e0" stroke-width="0.5"/>
+      <path d="M 48 38 Q 46 16 50 6 Q 56 18 58 38 Z" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.5"/>
+      <path d="M 50 36 Q 49 20 50 10 Q 54 20 54 36 Z" fill="#f8bbd0"/>
+      <ellipse cx="55" cy="48" rx="13" ry="11" fill="url(#rbHead)"/>
+      <ellipse cx="60" cy="46" rx="3" ry="3.5" fill="#1a1a1a"/>
+      <circle cx="61" cy="45" r="1.2" fill="#ffffff"/>
+      <ellipse cx="50" cy="46" rx="2" ry="2.5" fill="#1a1a1a"/>
+      <circle cx="50.5" cy="45.3" r="0.8" fill="#ffffff"/>
+      <ellipse cx="65" cy="52" rx="3.5" ry="3" fill="rgba(248,187,208,0.55)"/>
+      <ellipse cx="45" cy="51" rx="2.5" ry="2.2" fill="rgba(248,187,208,0.55)"/>
+      <ellipse cx="68" cy="50" rx="2" ry="2.3" fill="#f06292"/>
+      <path d="M 67 53 Q 68 54 66 55" stroke="#f48fb1" stroke-width="1" fill="none" stroke-linecap="round"/>
+    </svg>`,
+
+    mouse: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="msBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#c8c8c8"/>
+          <stop offset="70%" stop-color="#9e9e9e"/>
+          <stop offset="100%" stop-color="#6d6d6d"/>
+        </radialGradient>
+        <radialGradient id="msHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#c8c8c8"/>
+          <stop offset="100%" stop-color="#6d6d6d"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="16" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <path d="M 22 72 Q 10 76 12 86 Q 14 90 18 88" stroke="#9e9e9e" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="22" cy="72" r="5" fill="#9e9e9e"/>
+      <ellipse cx="42" cy="70" rx="16" ry="15" fill="url(#msBody)"/>
+      <ellipse cx="42" cy="73" rx="9" ry="8" fill="rgba(255,255,255,0.4)"/>
+      <circle cx="42" cy="45" r="7.5" fill="#8d6e63"/>
+      <circle cx="53" cy="45" r="7.5" fill="#8d6e63"/>
+      <circle cx="42.5" cy="45" r="4.5" fill="#f8bbd0"/>
+      <circle cx="53.5" cy="45" r="4.5" fill="#f8bbd0"/>
+      <ellipse cx="55" cy="48" rx="12.5" ry="11" fill="url(#msHead)"/>
+      <ellipse cx="60" cy="46" rx="2.6" ry="3" fill="#1a1a1a"/>
+      <circle cx="60.8" cy="45.2" r="1" fill="#ffffff"/>
+      <ellipse cx="50" cy="46" rx="1.8" ry="2.2" fill="#1a1a1a"/>
+      <circle cx="50.5" cy="45.4" r="0.7" fill="#ffffff"/>
+      <ellipse cx="65" cy="52" rx="3" ry="2.5" fill="rgba(248,187,208,0.5)"/>
+      <ellipse cx="68" cy="50" rx="2" ry="2.2" fill="#f48fb1"/>
+      <path d="M 66 53 L 73 54 M 66 55 L 73 57" stroke="rgba(60,60,60,0.55)" stroke-width="0.9" stroke-linecap="round"/>
+    </svg>`,
+
+    frog: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="fgBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#a5d6a7"/>
+          <stop offset="70%" stop-color="#66bb6a"/>
+          <stop offset="100%" stop-color="#2e7d32"/>
+        </radialGradient>
+        <radialGradient id="fgHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#a5d6a7"/>
+          <stop offset="100%" stop-color="#388e3c"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="16" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <ellipse cx="22" cy="70" rx="6" ry="7" fill="#66bb6a"/>
+      <ellipse cx="42" cy="70" rx="17" ry="15" fill="url(#fgBody)"/>
+      <ellipse cx="42" cy="73" rx="10" ry="9" fill="rgba(255,255,255,0.22)"/>
+      <circle cx="34" cy="66" r="2.5" fill="rgba(46,125,50,0.4)"/>
+      <circle cx="48" cy="76" r="3" fill="rgba(46,125,50,0.4)"/>
+      <circle cx="40" cy="78" r="2.2" fill="rgba(46,125,50,0.4)"/>
+      <ellipse cx="55" cy="48" rx="14" ry="12" fill="url(#fgHead)"/>
+      <circle cx="49" cy="38" r="6.5" fill="#ffffff"/>
+      <circle cx="59" cy="38" r="6.5" fill="#ffffff"/>
+      <circle cx="50" cy="38" r="3.2" fill="#1a1a1a"/>
+      <circle cx="60" cy="38" r="3.2" fill="#1a1a1a"/>
+      <circle cx="51" cy="37" r="1.4" fill="#ffffff"/>
+      <circle cx="61" cy="37" r="1.4" fill="#ffffff"/>
+      <path d="M 51 55 Q 58 59 64 55" stroke="#1b5e20" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      <ellipse cx="46" cy="52" rx="3" ry="2.5" fill="rgba(255,138,128,0.45)"/>
+      <ellipse cx="66" cy="52" rx="2.5" ry="2.2" fill="rgba(255,138,128,0.45)"/>
+    </svg>`,
+
+    panda: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="pdBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#f0f0f0"/>
+          <stop offset="100%" stop-color="#d0d0d0"/>
+        </radialGradient>
+        <radialGradient id="pdHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#e5e5e5"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="16" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <circle cx="22" cy="72" r="6.5" fill="#1c1c1c"/>
+      <ellipse cx="42" cy="70" rx="17" ry="16" fill="url(#pdBody)"/>
+      <ellipse cx="34" cy="64" rx="8" ry="7" fill="#1c1c1c" transform="rotate(-25 34 64)"/>
+      <ellipse cx="50" cy="64" rx="8" ry="7" fill="#1c1c1c" transform="rotate(25 50 64)"/>
+      <circle cx="48" cy="40" r="6.5" fill="#1c1c1c"/>
+      <circle cx="60" cy="40" r="6.5" fill="#1c1c1c"/>
+      <ellipse cx="55" cy="48" rx="14" ry="12" fill="url(#pdHead)"/>
+      <ellipse cx="50" cy="46" rx="4.5" ry="5.2" fill="#1c1c1c" transform="rotate(15 50 46)"/>
+      <ellipse cx="60" cy="46" rx="4.5" ry="5.2" fill="#1c1c1c" transform="rotate(-15 60 46)"/>
+      <circle cx="51" cy="45" r="1.5" fill="#ffffff"/>
+      <circle cx="61" cy="45" r="1.5" fill="#ffffff"/>
+      <ellipse cx="66" cy="52" rx="2.5" ry="3" fill="#f06292"/>
+      <ellipse cx="62" cy="53" rx="3.5" ry="3" fill="rgba(248,187,208,0.5)"/>
+      <ellipse cx="46" cy="53" rx="3" ry="2.5" fill="rgba(248,187,208,0.5)"/>
+    </svg>`,
+
+    bear: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="brBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#a1887f"/>
+          <stop offset="70%" stop-color="#8d6e63"/>
+          <stop offset="100%" stop-color="#4e342e"/>
+        </radialGradient>
+        <radialGradient id="brHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#a1887f"/>
+          <stop offset="100%" stop-color="#4e342e"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="17" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <circle cx="22" cy="72" r="7.5" fill="#5d4037"/>
+      <ellipse cx="42" cy="70" rx="18" ry="17" fill="url(#brBody)"/>
+      <ellipse cx="42" cy="73" rx="11" ry="10" fill="rgba(255,255,255,0.15)"/>
+      <circle cx="48" cy="38" r="6.5" fill="#5d4037"/>
+      <circle cx="61" cy="38" r="6.5" fill="#5d4037"/>
+      <circle cx="49" cy="38" r="4" fill="#8d6e63"/>
+      <circle cx="62" cy="38" r="4" fill="#8d6e63"/>
+      <ellipse cx="55" cy="48" rx="15" ry="13" fill="url(#brHead)"/>
+      <ellipse cx="50" cy="46" rx="3" ry="3.8" fill="#1a1a1a"/>
+      <ellipse cx="60" cy="46" rx="3" ry="3.8" fill="#1a1a1a"/>
+      <circle cx="51" cy="45" r="1.2" fill="#ffffff"/>
+      <circle cx="61" cy="45" r="1.2" fill="#ffffff"/>
+      <ellipse cx="67" cy="52" rx="3.5" ry="2.8" fill="#3e2723"/>
+      <ellipse cx="64" cy="53" rx="3.5" ry="3" fill="rgba(248,187,208,0.4)"/>
+      <ellipse cx="48" cy="53" rx="3" ry="2.5" fill="rgba(248,187,208,0.4)"/>
+    </svg>`,
+
+    lion: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="lnBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffb74d"/>
+          <stop offset="70%" stop-color="#ff9800"/>
+          <stop offset="100%" stop-color="#e65100"/>
+        </radialGradient>
+        <radialGradient id="lnHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#ffb74d"/>
+          <stop offset="100%" stop-color="#e65100"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="17" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <g fill="#e65100">
+        <circle cx="55" cy="35" r="6"/>
+        <circle cx="66" cy="40" r="6"/>
+        <circle cx="70" cy="51" r="6"/>
+        <circle cx="66" cy="62" r="6"/>
+        <circle cx="55" cy="66" r="6"/>
+        <circle cx="44" cy="62" r="6"/>
+        <circle cx="40" cy="51" r="6"/>
+        <circle cx="44" cy="40" r="6"/>
+      </g>
+      <ellipse cx="42" cy="70" rx="17" ry="16" fill="url(#lnBody)"/>
+      <ellipse cx="42" cy="73" rx="10" ry="9" fill="rgba(255,255,255,0.2)"/>
+      <circle cx="48" cy="38" r="5" fill="#e65100"/>
+      <circle cx="62" cy="38" r="5" fill="#e65100"/>
+      <ellipse cx="55" cy="48" rx="13" ry="12" fill="url(#lnHead)"/>
+      <ellipse cx="50" cy="46" rx="2.8" ry="3.4" fill="#1a1a1a"/>
+      <ellipse cx="60" cy="46" rx="2.8" ry="3.4" fill="#1a1a1a"/>
+      <circle cx="51" cy="45.2" r="1.1" fill="#ffffff"/>
+      <circle cx="61" cy="45.2" r="1.1" fill="#ffffff"/>
+      <ellipse cx="66" cy="52" rx="2.5" ry="2.2" fill="#bf360c"/>
+      <ellipse cx="62" cy="53" rx="3" ry="2.5" fill="rgba(248,187,208,0.4)"/>
+    </svg>`,
+
+    monkey: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="mkBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#bcaaa4"/>
+          <stop offset="70%" stop-color="#8d6e63"/>
+          <stop offset="100%" stop-color="#5d4037"/>
+        </radialGradient>
+        <radialGradient id="mkHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#bcaaa4"/>
+          <stop offset="100%" stop-color="#5d4037"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="16" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <path d="M 22 72 Q 8 74 10 86 Q 12 94 20 92" stroke="#5d4037" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <ellipse cx="42" cy="70" rx="16" ry="15" fill="url(#mkBody)"/>
+      <ellipse cx="42" cy="73" rx="9" ry="8" fill="rgba(255,255,255,0.3)"/>
+      <circle cx="42" cy="42" r="7" fill="#8d6e63"/>
+      <circle cx="60" cy="42" r="7" fill="#8d6e63"/>
+      <circle cx="42.5" cy="42" r="4" fill="#efebe9"/>
+      <circle cx="60.5" cy="42" r="4" fill="#efebe9"/>
+      <ellipse cx="55" cy="48" rx="13" ry="12" fill="url(#mkHead)"/>
+      <ellipse cx="56" cy="52" rx="8" ry="7" fill="#efebe9"/>
+      <circle cx="50" cy="46" r="2.4" fill="#1a1a1a"/>
+      <circle cx="59" cy="46" r="2.4" fill="#1a1a1a"/>
+      <circle cx="50.7" cy="45.3" r="1" fill="#ffffff"/>
+      <circle cx="59.7" cy="45.3" r="1" fill="#ffffff"/>
+      <ellipse cx="55" cy="52" rx="2" ry="1.6" fill="#5d4037"/>
+    </svg>`,
+
+    gorilla: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <defs>
+        <radialGradient id="grBody" cx="40%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#78909c"/>
+          <stop offset="70%" stop-color="#546e7a"/>
+          <stop offset="100%" stop-color="#263238"/>
+        </radialGradient>
+        <radialGradient id="grHead" cx="45%" cy="35%" r="70%">
+          <stop offset="0%" stop-color="#78909c"/>
+          <stop offset="100%" stop-color="#263238"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="35" cy="80" rx="18" ry="5" fill="rgba(0,0,0,0.25)"/>
+      <ellipse cx="20" cy="70" rx="9" ry="11" fill="#37474f"/>
+      <ellipse cx="42" cy="70" rx="19" ry="18" fill="url(#grBody)"/>
+      <ellipse cx="42" cy="73" rx="12" ry="11" fill="rgba(255,255,255,0.1)"/>
+      <ellipse cx="55" cy="48" rx="14" ry="12" fill="url(#grHead)"/>
+      <ellipse cx="56" cy="42" rx="11" ry="3.2" fill="#37474f"/>
+      <circle cx="50" cy="46" r="2.5" fill="#1a1a1a"/>
+      <circle cx="60" cy="46" r="2.5" fill="#1a1a1a"/>
+      <circle cx="50.7" cy="45.4" r="0.9" fill="#ffffff"/>
+      <circle cx="60.7" cy="45.4" r="0.9" fill="#ffffff"/>
+      <ellipse cx="66" cy="52" rx="3.5" ry="2.8" fill="#1c1c1c"/>
+      <ellipse cx="62" cy="53" rx="3" ry="2.5" fill="rgba(248,187,208,0.3)"/>
+    </svg>`
+  };
+
+  const svgImages = {};
+  function getSvgImage(id) {
+    if (svgImages[id]) return svgImages[id];
+    const svg = SVG_CHARS[id];
+    if (!svg) return null;
+    const img = new Image();
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    img.src = URL.createObjectURL(blob);
+    svgImages[id] = img;
+    return img;
+  }
+  Object.keys(SVG_CHARS).forEach(id => getSvgImage(id));
+
+  let selectedTime=10, totalTime=0, remaining=0, endTimestamp=0, pauseRemaining=0, pauseStartedAt=0,
+      interval=null, running=false, paused=false, score=0, itemCount=0,
+      items=[], particles=[], lastTime=0, sessionStartedAt=0, sessionCompleted=false;
+  let eater={x:0,y:0,targetX:0,targetY:0,speed:3.2,mouth:0,hop:0,facing:1,shake:0};
+  let W=380,H=680,CELL_W=52,CELL_H=52,GRID_X=0,GRID_Y=90;
+  let totalBitesNeeded=0, nextBiteTime=0, biteIntervalMs=0;
+  let rafId = null;
+  let currentSessionInfo = null;
+
+  function resizeCanvas() {
+    const r=gameWrap.getBoundingClientRect();
+    W=r.width||380; H=r.height||680;
+    const dpr=Math.min(window.devicePixelRatio||1, 2);
+    let scale=Math.max(dpr,2)*2, cw=Math.round(W*scale), ch=Math.round(H*scale);
+    const maxDim=Math.max(cw,ch);
+    if (maxDim>MAX_CANVAS) { const k=MAX_CANVAS/maxDim; cw=Math.round(cw*k); ch=Math.round(ch*k); scale=cw/W; }
+    canvas.width=cw; canvas.height=ch; canvas.style.width=W+'px'; canvas.style.height=H+'px';
+    ctx.setTransform(scale,0,0,scale,0,0);
+    computeGrid();
+  }
+  function computeGrid() {
+    const gridTop=110, gridBottom=H-90, availH=gridBottom-gridTop, availW=W-40;
+    CELL_W=Math.min(availW/COLS, availH/ROWS, 70); CELL_H=CELL_W;
+    GRID_X=(W-COLS*CELL_W)/2; GRID_Y=gridTop+(availH-ROWS*CELL_H)/2;
+  }
+  function formatTime(s) {
+    s=Math.max(0,Math.ceil(s));
+    const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+    if (h>0) return h+':'+String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0');
+    return m+':'+String(sec).padStart(2,'0');
+  }
+  function updateStats() {
+    if (streakVal) streakVal.textContent=STATE.streak;
+    if (levelVal) levelVal.textContent=STATE.level;
+    if (shieldVal) shieldVal.textContent=STATE.shields;
+    if (lblGoal) lblGoal.textContent = t('lblGoal');
+    if (lblWeek) lblWeek.textContent = t('lblWeek');
+    if (goalVal) {
+      const goal = STATE.dailyGoalMinutes;
+      const done = Math.min(STATE.dailyMinutesDone, goal);
+      const doneDisplay = done < 1 ? done.toFixed(2) : (done < 10 ? done.toFixed(1) : Math.round(done));
+      goalVal.textContent = doneDisplay + ' / ' + goal + ' ' + t('timerMin');
+    }
+    if (goalFill) {
+      const p = Math.min(100, Math.round(STATE.dailyMinutesDone / STATE.dailyGoalMinutes * 100));
+      goalFill.style.width = p + '%';
+    }
+    if (aiStatusDot) aiStatusDot.classList.toggle('off', !AIClient.isConfigured());
+    renderDetailStats();
+  }
+
+  function renderDetailStats() {
+    if (!detailStats) return;
+    const avg = STATE.totalSessions > 0 ? (STATE.totalMinutes / STATE.totalSessions) : 0;
+    const items = [
+      { l: t('statLongest'), v: STATE.longestStreak + ' ' + (STATE.lang==='tr'?'gün':'d') },
+      { l: t('statTotalSessions'), v: String(STATE.totalSessions) },
+      { l: t('statTotalMinutes'), v: Math.round(STATE.totalMinutes) + ' ' + t('timerMin') },
+      { l: t('statAvg'), v: avg.toFixed(1) + ' ' + t('timerMin') }
+    ];
+    detailStats.innerHTML = '';
+    items.forEach(it => {
+      const d = document.createElement('div');
+      d.className = 'detail-stat';
+      d.innerHTML = '<div class="ds-label">' + it.l + '</div><div class="ds-value">' + it.v + '</div>';
+      detailStats.appendChild(d);
+    });
+  }
+
+  async function refreshAIMessage(context) {
+    if (!aiMsg) return;
+    if (AIClient.isConfigured()) {
+      aiMsg.textContent = 'Düşünüyor...';
+      aiMsg.classList.add('thinking');
+      aiMsg.classList.remove('error');
+      const hour = new Date().getHours();
+      const timeStr = hour < 6 ? 'gece' : hour < 12 ? 'sabah' : hour < 18 ? 'öğleden sonra' : hour < 23 ? 'akşam' : 'gece';
+      const prompt = 'Kullanıcıya kısa bir motive edici mesaj ver. Saat: ' + timeStr + '. Mod: ' + (STATE.currentMode==='spor'?'spor':'çalışma') + '. Seri: ' + STATE.streak + ' gün. Günlük hedef: ' + STATE.dailyMinutesDone.toFixed(1) + '/' + STATE.dailyGoalMinutes + ' dk.';
+      const res = await AIClient.chat(prompt, context);
+      aiMsg.classList.remove('thinking');
+      if (res.ok && res.text) {
+        aiMsg.textContent = res.text;
+      } else {
+        aiMsg.textContent = AICoach.getMsg();
+        aiMsg.classList.add('error');
+        setTimeout(() => aiMsg.classList.remove('error'), 3000);
+      }
+    } else {
+      aiMsg.textContent = AICoach.getMsg();
+    }
+  }
+
+  function updateProBanner() {
+    if (STATE.isPro) {
+      proBanner.classList.add('owned');
+      proTitle.innerHTML = t('proOwned') + ' <span style="color:#e2b341;">🏆</span>';
+      proDesc.textContent = t('proOwnedDesc');
+      proPrice.textContent = '✓';
+    } else {
+      proBanner.classList.remove('owned');
+      proTitle.textContent = t('proTitle');
+      proDesc.textContent = t('proDesc');
+      proPrice.textContent = '$3';
+    }
+    applyProState();
+  }
+
+  function applyProState() {
+    if (customTimeInput) customTimeInput.max = STATE.isPro ? 999 : 120;
+    mainScreen.classList.toggle('theme-pro', STATE.isPro);
+    const heroTitleEl = document.getElementById('heroTitle');
+    if (heroTitleEl) {
+      const existing = heroTitleEl.parentNode.querySelector('.pro-badge');
+      if (STATE.isPro && !existing) {
+        const badge = document.createElement('span');
+        badge.className = 'pro-badge';
+        badge.textContent = ' 🏆';
+        badge.style.fontSize = '14px';
+        heroTitleEl.appendChild(badge);
+      } else if (!STATE.isPro && existing) {
+        existing.remove();
+      }
+    }
+    updateCloudBackupButton();
+  }
+
+  function updateCloudBackupButton() {
+    const card = document.querySelector('.chart-card');
+    if (!card) return;
+    let btn = document.getElementById('cloudBackupBtn');
+    if (STATE.isPro) {
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.id = 'cloudBackupBtn';
+        btn.className = 'custom-time-start';
+        btn.style.cssText = 'width:100%;margin-top:8px;background:#7c3aed;';
+        btn.textContent = '☁️ Bulut Yedeği (Dışa/İçe Aktar)';
+        btn.addEventListener('click', exportImportStats);
+        card.appendChild(btn);
+      }
+    } else {
+      if (btn) btn.remove();
+    }
+  }
+
+  function exportImportStats() {
+    const data = {
+      xp: STATE.xp, level: STATE.level, streak: STATE.streak,
+      longestStreak: STATE.longestStreak, totalSessions: STATE.totalSessions,
+      totalMinutes: STATE.totalMinutes, dailyStats: STATE.dailyStats,
+      weeklyStats: STATE.weeklyStats, monthlyStats: STATE.monthlyStats,
+      yearlyStats: STATE.yearlyStats
+    };
+    const json = JSON.stringify(data, null, 2);
+    if (confirm('İstatistikleri dışa aktarmak için Tamam, içe aktarmak için İptal de.')) {
+      const blob = new Blob([json], { type:'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ke-gaming-yedek.json';
+      a.click();
+    } else {
+      const input = document.createElement('input');
+      input.type = 'file'; input.accept = '.json';
+      input.onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const d = JSON.parse(ev.target.result);
+            Object.assign(STATE, d);
+            saveState(); updateStats(); drawChart();
+            alert('✅ Yedek içe aktarıldı');
+          } catch(err) { alert('❌ Geçersiz dosya'); }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+  }
+
+  function renderTagRow() {
+    if (!tagRow) return;
+    const tags = TAGS[STATE.currentMode] || TAGS.calisma;
+    tagRow.innerHTML = '';
+    tags.forEach(tg => {
+      const b = document.createElement('button');
+      b.className = 'tag-chip' + (tg === STATE.selectedTag ? ' active' : '');
+      b.textContent = tg;
+      b.addEventListener('click', () => {
+        STATE.selectedTag = tg;
+        renderTagRow();
+        saveState();
+      });
+      tagRow.appendChild(b);
+    });
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang=STATE.lang;
+    document.body.classList.toggle('rtl', STATE.lang==='ar');
+    heroTitle.textContent = STATE.currentMode==='spor' ? t('heroSportTitle') : t('heroStudyTitle');
+    heroDesc.textContent  = STATE.currentMode==='spor' ? t('heroSportDesc')  : t('heroStudyDesc');
+    modeStudyLabel.textContent=t('modeStudy'); modeSportLabel.textContent=t('modeSport');
+    lblCharacter.textContent=t('lblCharacter'); lblFood.textContent=t('lblFood');
+    lblStreak.textContent=t('lblStreak'); lblLevel.textContent=t('lblLevel'); lblShield.textContent=t('lblShield');
+    proBuyBtn.textContent = STATE.isPro ? t('proStatusOwned') : t('proBuy');
+    proRestoreBtn.textContent = t('proRestore');
+    proClose.textContent = t('proClose');
+    document.getElementById('settingsTitle').textContent=t('settingsTitle');
+    settingsClose.textContent=t('settingsClose');
+    document.querySelectorAll('[data-i18n]').forEach(el=>{
+      const k=el.dataset.i18n, v=t(k), sm=el.querySelector('small');
+      if (sm){ el.childNodes[0].textContent=v; sm.textContent=t(k+'s'); } else el.textContent=v;
+    });
+    resultTitle.textContent=t('resultText');
+    againBtn.textContent=t('backToMenu');
+    document.getElementById('charModalTitle').textContent=t('charModalTitle');
+    document.getElementById('foodModalTitle').textContent=t('foodModalTitle');
+    characterClose.textContent=t('okBtn'); foodClose.textContent=t('okBtn');
+    const ctHead = document.querySelector('.ct-head');
+    if (ctHead) ctHead.textContent = t('customTimeHead');
+    if (customTimeInput) customTimeInput.placeholder = t('customTimePlaceholder');
+    if (customTimeStart) customTimeStart.textContent = t('customTimeBtn');
+    if (customTimeHint) customTimeHint.textContent = t('customTimeHint');
+    const tabs = chartTabs ? chartTabs.querySelectorAll('.chart-tab') : [];
+    tabs.forEach(tb => {
+      const p = tb.dataset.period;
+      if (p === 'daily') tb.textContent = t('tabDaily');
+      if (p === 'weekly') tb.textContent = t('tabWeekly');
+      if (p === 'monthly') tb.textContent = t('tabMonthly');
+      if (p === 'yearly') tb.textContent = t('tabYearly');
+    });
+    const langGrid=$('langGrid'); langGrid.innerHTML='';
+    LANGS.forEach(l=>{
+      const b=document.createElement('button');
+      b.className='lang-btn'+(l.code===STATE.lang?' active':'');
+      b.textContent=l.label;
+      b.addEventListener('click',()=>{ STATE.lang=l.code; saveState(); applyLanguage(); applyTheme(STATE.currentMode); updateDate(); renderAmbientGrid(); Online.refreshLabels(); });
+      langGrid.appendChild(b);
+    });
+    applyTheme(STATE.currentMode);
+    renderAmbientGrid();
+    renderTagRow();
+    updateStats();
+    Online.refreshLabels();
+  }
+
+  function renderAmbientGrid() {
+    if (!ambientGrid) return;
+    ambientGrid.innerHTML = '';
+    AMBIENTS.forEach(a => {
+      const b = document.createElement('button');
+      b.className = 'lang-btn' + (a.id === STATE.ambient ? ' active' : '');
+      b.textContent = a.icon + ' ' + (a.label[STATE.lang] || a.label.tr);
+      b.addEventListener('click', () => {
+        STATE.ambient = a.id;
+        saveState();
+        renderAmbientGrid();
+        if (running && !paused) AudioEngine.startAmbient(a.id);
+      });
+      ambientGrid.appendChild(b);
+    });
+  }
+
+  function applyTheme(mode) {
+    STATE.currentMode=mode;
+    mainScreen.classList.remove('theme-study','theme-sport');
+    mainScreen.classList.add(mode === 'spor' ? 'theme-sport' : 'theme-study');
+    mainScreen.classList.toggle('theme-pro', STATE.isPro);
+    heroTitle.textContent = mode==='spor' ? t('heroSportTitle') : t('heroStudyTitle');
+    heroDesc.textContent  = mode==='spor' ? t('heroSportDesc')  : t('heroStudyDesc');
+    renderTagRow();
+    updateStats();
+  }
+
+  function startCustomTime() {
+    if (!customTimeInput || !customTimeUnit) return;
+    let val = parseInt(customTimeInput.value, 10);
+    if (isNaN(val) || val < 1) {
+      customTimeHint.textContent = '⚠️ Geçerli bir süre gir';
+      customTimeHint.style.color = '#ff9800';
+      return;
+    }
+    const maxVal = STATE.isPro ? 999 : 120;
+    if (val > maxVal) {
+      customTimeHint.textContent = STATE.isPro ? '⚠️ En fazla 999' : '⚠️ Ücretsiz sürümde en fazla 120. Pro ile 999.';
+      customTimeHint.style.color = '#ff9800';
+      return;
+    }
+    const unit = customTimeUnit.value;
+    let seconds = unit === 'dk' ? val * 60 : val;
+    if (seconds < 1) seconds = 1;
+    selectedTime = seconds;
+    customTimeHint.textContent = '✅ ' + formatTime(seconds) + ' başlatılıyor...';
+    customTimeHint.style.color = '#4caf50';
+    mainScreen.style.display='none'; overlay.style.display='none';
+    resetGame(); startGame();
+    AudioEngine.beep(700, 0.12);
+    setTimeout(() => {
+      customTimeHint.textContent = t('customTimeHint');
+      customTimeHint.style.color = '#8b95a5';
+    }, 2000);
+  }
+
+  if (customTimeStart) customTimeStart.addEventListener('click', startCustomTime);
+  if (customTimeInput) {
+    customTimeInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); startCustomTime(); }
+    });
+  }
+
+  function makeItems() {
+    items=[]; particles=[]; itemCount=Math.min(itemCount, ROWS*COLS);
+    const ordered=[];
+    for (let r=ROWS-1;r>=0;r--) for (let c=0;c<COLS;c++)
+      ordered.push({x:GRID_X+c*CELL_W+CELL_W/2, y:GRID_Y+r*CELL_H+CELL_H/2});
+    for (let i=0;i<itemCount;i++) items.push({...ordered[i],eaten:false,bites:0,shake:0});
+  }
+  function resetGame() {
+    clearInterval(interval); running=false; paused=false; score=0;
+    sessionCompleted=false; sessionStartedAt=Date.now();
+    pauseStartedAt = 0;
+    totalTime=selectedTime; remaining=selectedTime;
+    centerTimer.textContent=formatTime(remaining);
+    centerTimer.classList.remove('show');
+    roundInfo.classList.remove('show');
+    itemCount=Math.max(1,Math.round(selectedTime/10*6));
+    if (itemCount>ROWS*COLS) itemCount=ROWS*COLS;
+    makeItems();
+    const sx=GRID_X+CELL_W/2, sy=GRID_Y+(ROWS-1)*CELL_H+CELL_H/2;
+    eater={x:sx,y:sy,targetX:sx,targetY:sy,speed:3.2,mouth:0,hop:0,facing:1,shake:0};
+    pickNextItem(); pauseBtn.textContent='⏸';
+    pauseBtn.style.display='flex';
+    totalBitesNeeded = itemCount * BITES_PER_CARROT;
+    biteIntervalMs = (selectedTime * 1000) / Math.max(1, totalBitesNeeded);
+    nextBiteTime = sessionStartedAt + biteIntervalMs;
+    lastTime=performance.now();
+    startRenderLoop();
+  }
+  function pickNextItem() {
+    for (let i=0;i<items.length;i++) {
+      const c=items[i]; if (!c.eaten && c.bites<BITES_PER_CARROT){ eater.targetX=c.x; eater.targetY=c.y; return; }
+    }
+  }
+  function startGame() {
+    running=true; endTimestamp=Date.now()+selectedTime*1000;
+    centerTimer.classList.add('show');
+    updateRoundInfo();
+    interval=setInterval(tick,100);
+    AudioEngine.resume(); AudioEngine.startAmbient(STATE.ambient);
+    requestNotificationPermission();
+  }
+  function updateRoundInfo() {
+    if (!roundInfo) return;
+    if (STATE.currentRound > 0) {
+      roundInfo.textContent = t('roundLabel') + ' ' + STATE.currentRound + '/' + STATE.rounds;
+      roundInfo.classList.add('show');
+    } else {
+      roundInfo.classList.remove('show');
+    }
+  }
+  function tick() {
+    if (!running||paused) return;
+    remaining=(endTimestamp-Date.now())/1000;
+    if (remaining<=0) {
+      remaining=0; centerTimer.textContent=formatTime(0);
+      endGame(true); return;
+    }
+    centerTimer.textContent=formatTime(remaining);
+    const now = Date.now();
+    while (now >= nextBiteTime && totalBitesNeeded > 0) {
+      let target = null;
+      for (const c of items) {
+        if (!c.eaten && c.bites < BITES_PER_CARROT) { target = c; break; }
+      }
+      if (!target) break;
+      const dx = target.x - eater.x, dy = target.y - eater.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 2) {
+        const stepSize = Math.min(dist, Math.max(6, dist * 0.35));
+        eater.x += (dx / dist) * stepSize;
+        eater.y += (dy / dist) * stepSize;
+        eater.facing = dx >= 0 ? 1 : -1;
+      }
+      target.bites++;
+      target.shake = 0.35;
+      eater.mouth = 1;
+      AudioEngine.crunch();
+      if (STATE.vibrationOn && navigator.vibrate) navigator.vibrate(8);
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: target.x + (Math.random()-0.5)*8, y: target.y + (Math.random()-0.5)*8,
+          vx: (Math.random()-0.5)*3, vy: (Math.random()-0.5)*3 - 1.5,
+          life: 0.7, maxLife: 0.7,
+          color: ['#ffd54f','#ff8a65','#a5d6a7','#81d4fa','#f48fb1'][Math.floor(Math.random()*5)],
+          size: 1.5 + Math.random()*2
+        });
+      }
+      if (target.bites >= BITES_PER_CARROT) {
+        target.eaten = true;
+        score++;
+        for (let i = 0; i < 8; i++) {
+          particles.push({
+            x: target.x, y: target.y,
+            vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4 - 2,
+            life: 0.9, maxLife: 0.9,
+            color: ['#fff176','#ffab91','#b9f6ca','#b3e5fc','#f8bbd0'][Math.floor(Math.random()*5)],
+            size: 2 + Math.random()*2.5
+          });
+        }
+        pickNextItem();
+      }
+      nextBiteTime += biteIntervalMs;
+      totalBitesNeeded--;
+    }
+  }
+
+  async function endGame(completed) {
+    clearInterval(interval); running=false; sessionCompleted=completed;
+    centerTimer.classList.remove('show');
+    roundInfo.classList.remove('show');
+    AudioEngine.stopAmbient();
+    const exactMinutes = selectedTime / 60;
+    if (completed) {
+      const xpGain = Math.max(1, Math.round(10 + exactMinutes * 2));
+      STATE.xp += xpGain;
+      STATE.streak += 1;
+      STATE.lastSessionAt = Date.now();
+      const newLevel = 1 + Math.floor(STATE.xp/100);
+      if (newLevel > STATE.level) STATE.level = newLevel;
+      if (STATE.streak % 5 === 0) STATE.shields += STATE.isPro ? 2 : 1;
+      STATE.dailyMinutesDone += exactMinutes;
+      recordSessionStats(xpGain, exactMinutes, STATE.selectedTag, STATE.sessionNote);
+      currentSessionInfo = {
+        xp: xpGain, minutes: exactMinutes, tag: STATE.selectedTag,
+        note: STATE.sessionNote, streak: STATE.streak, date: new Date(),
+        completed: true
+      };
+      resultTitle.textContent = t('resultText');
+      resultSub.textContent = t('resultSuccess').replace('%d', xpGain);
+      resultMeta.textContent = '🏷️ ' + STATE.selectedTag + (STATE.sessionNote ? ' · 📝 ' + STATE.sessionNote : '') + ' · 🔥 ' + STATE.streak + ' ' + (STATE.lang==='tr'?'gün':'d');
+      resultAI.style.display = 'block';
+      resultAI.textContent = '🤖 Düşünüyor...';
+      AudioEngine.winMelody();
+      sendNotification('KE.Gaming', 'Seans tamamlandı! +' + xpGain + ' XP');
+      if (AIClient.isConfigured()) {
+        const prompt = 'Seans yeni bitti. Kullanıcı ' + exactMinutes.toFixed(1) + ' dakika odaklandı ve ' + xpGain + ' XP kazandı. Kısa bir tebrik ve motive edici mesaj ver.';
+        const res = await AIClient.chat(prompt, { type:'end', won:true });
+        if (res.ok && res.text) resultAI.textContent = '🤖 ' + res.text;
+        else resultAI.textContent = '🤖 ' + AICoach.getMsg();
+      } else {
+        resultAI.textContent = '🤖 ' + AICoach.getMsg();
+      }
+      STATE.currentRound += 1;
+      if (STATE.currentRound >= STATE.rounds) {
+        STATE.currentRound = 0;
+        STATE.currentBreakType = 'long';
+      } else {
+        STATE.currentBreakType = 'short';
+      }
+      if (STATE.onlineName && STATE.onlineName.trim()) {
+        setTimeout(() => { Online.submitScore(); }, 500);
+      }
+    } else {
+      STATE.abandonedCount += 1;
+      currentSessionInfo = { completed: false };
+      if (STATE.shields > 0) {
+        STATE.shields -= 1;
+        resultTitle.textContent = t('resultText');
+        resultSub.textContent = t('resultShieldUsed');
+        resultAI.style.display = 'none';
+        resultMeta.textContent = '';
+      } else {
+        STATE.streak = 0;
+        resultTitle.textContent = STATE.currentMode==='spor' ? t('resultSportAbandon') : t('resultStudyAbandon');
+        resultSub.textContent = '';
+        resultAI.style.display = 'none';
+        resultMeta.textContent = '';
+      }
+    }
+    saveState(); updateStats();
+    drawChart();
+    overlay.style.display='flex';
+    pauseBtn.style.display='none';
+    if (completed) generateSummaryCard();
+  }
+
+  function generateSummaryCard() {
+    if (!currentSessionInfo || !currentSessionInfo.completed) return;
+    const size = 1080;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const g = c.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, size, size);
+    bg.addColorStop(0, '#0a1420'); bg.addColorStop(0.5, '#0d1826'); bg.addColorStop(1, '#05070a');
+    g.fillStyle = bg; g.fillRect(0, 0, size, size);
+    g.textAlign = 'center';
+    g.fillStyle = '#38bdf8';
+    g.font = '800 34px Inter, sans-serif';
+    g.fillText('KE.Gaming', size/2, 130);
+    g.fillStyle = '#8b95a5';
+    g.font = '700 22px Inter, sans-serif';
+    g.fillText('ODAK SEANSI ÖZETİ', size/2, 170);
+    g.fillStyle = '#f8fafc';
+    g.font = '900 140px "JetBrains Mono", monospace';
+    g.fillText(Math.round(currentSessionInfo.minutes) + ' dk', size/2, 360);
+    g.fillStyle = '#a78bfa';
+    g.font = '900 54px Inter, sans-serif';
+    g.fillText('+' + currentSessionInfo.xp + ' XP', size/2, 450);
+    g.fillStyle = '#38bdf8';
+    g.font = '800 40px Inter, sans-serif';
+    g.fillText('🏷️ ' + currentSessionInfo.tag, size/2, 540);
+    if (currentSessionInfo.note) {
+      g.fillStyle = '#cbd5e1';
+      g.font = '600 32px Inter, sans-serif';
+      const note = currentSessionInfo.note.length > 40 ? currentSessionInfo.note.slice(0, 38) + '…' : currentSessionInfo.note;
+      g.fillText('"' + note + '"', size/2, 610);
+    }
+    g.fillStyle = '#f472b6';
+    g.font = '900 48px Inter, sans-serif';
+    g.fillText('🔥 ' + currentSessionInfo.streak + ' ' + (STATE.lang==='tr'?'gün seri':'day streak'), size/2, 720);
+    const d = currentSessionInfo.date;
+    const dateStr = DAYS[STATE.lang][d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[STATE.lang][d.getMonth()] + ' ' + d.getFullYear();
+    g.fillStyle = '#8b95a5';
+    g.font = '700 26px Inter, sans-serif';
+    g.fillText(dateStr, size/2, 800);
+    g.fillStyle = '#5a6a7e';
+    g.font = '700 22px Inter, sans-serif';
+    g.fillText('AI Focus · KE.Gaming', size/2, 900);
+    const dataUrl = c.toDataURL('image/png');
+    if (resultImg) {
+      resultImg.src = dataUrl;
+      resultImg.style.display = 'block';
+    }
+    resultImg.dataset.dataUrl = dataUrl;
+  }
+
+  async function shareSummary() {
+    if (!resultImg || !resultImg.dataset.dataUrl) return;
+    try {
+      const res = await fetch(resultImg.dataset.dataUrl);
+      const blob = await res.blob();
+      const file = new File([blob], 'ke-gaming-ozet.png', { type:'image/png' });
+      if (navigator.canShare && navigator.canShare({ files:[file] })) {
+        await navigator.share({
+          files: [file],
+          title: 'KE.Gaming Özet',
+          text: 'Odak seansımı tamamladım!'
+        });
+      } else {
+        const a = document.createElement('a');
+        a.href = resultImg.dataset.dataUrl;
+        a.download = 'ke-gaming-ozet.png';
+        a.click();
+      }
+    } catch(e) {
+      const a = document.createElement('a');
+      a.href = resultImg.dataset.dataUrl;
+      a.download = 'ke-gaming-ozet.png';
+      a.click();
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (running && !paused) {
+      const now = Date.now();
+      remaining = (endTimestamp - now) / 1000;
+      if (remaining <= 0) {
+        remaining = 0; centerTimer.textContent = formatTime(0);
+        endGame(true);
+      } else {
+        centerTimer.textContent = formatTime(remaining);
+      }
+      lastTime = performance.now();
+    }
+  });
+
+  /* ============ GRAFİK ============ */
+  function getChartData() {
+    const period = STATE.chartPeriod;
+    const now = Date.now();
+    let labels = [], values = [];
+    if (period === 'daily') {
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i);
+        const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+        const entry = STATE.dailyStats.find(e => e.date === key);
+        days.push({ key, label: DAYS[STATE.lang][d.getDay()], xp: entry ? entry.xp : 0 });
+      }
+      labels = days.map(d => d.label);
+      values = days.map(d => d.xp);
+    } else if (period === 'weekly') {
+      const weeks = [];
+      for (let i = 7; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(d.getDate() - i*7);
+        const key = weekStr(d);
+        const entry = STATE.weeklyStats.find(e => e.week === key);
+        weeks.push({ key, label: 'W'+key.split('W')[1], xp: entry ? entry.xp : 0 });
+      }
+      labels = weeks.map(w => w.label);
+      values = weeks.map(w => w.xp);
+    } else if (period === 'monthly') {
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now);
+        d.setMonth(d.getMonth() - i);
+        const key = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+        const entry = STATE.monthlyStats.find(e => e.month === key);
+        months.push({ key, label: MONTHS[STATE.lang][d.getMonth()].slice(0,3), xp: entry ? entry.xp : 0 });
+      }
+      labels = months.map(m => m.label);
+      values = months.map(m => m.xp);
+    } else {
+      const years = [];
+      for (let i = 4; i >= 0; i--) {
+        const d = new Date(now);
+        d.setFullYear(d.getFullYear() - i);
+        const key = String(d.getFullYear());
+        const entry = STATE.yearlyStats.find(e => e.year === key);
+        years.push({ key, label: key.slice(2), xp: entry ? entry.xp : 0 });
+      }
+      labels = years.map(y => y.label);
+      values = years.map(y => y.xp);
+    }
+    const maxVal = Math.max(1, ...values);
+    return { labels, values, maxVal };
+  }
+
+  function drawChart() {
+    if (!weekChart) return;
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    const rect = weekChart.getBoundingClientRect();
+    const cw = rect.width || 300, ch = rect.height || 110;
+    weekChart.width = cw*dpr; weekChart.height = ch*dpr;
+    const c = weekChart.getContext('2d');
+    c.setTransform(dpr,0,0,dpr,0,0);
+    c.clearRect(0,0,cw,ch);
+    const { labels, values, maxVal } = getChartData();
+    const n = values.length;
+    const padX = 28, padY = 16, padBottom = 22;
+    const availW = cw - padX*2;
+    const barW = Math.max(6, (availW / n) - 6);
+    const barGap = Math.max(4, (availW - barW*n) / (n-1 || 1));
+    const chartH = ch - padY - padBottom;
+
+    // Yatay grid çizgileri + Y ekseni etiketleri
+    c.strokeStyle = 'rgba(255,255,255,0.06)';
+    c.lineWidth = 1;
+    c.font = '600 8px Inter, sans-serif';
+    c.fillStyle = 'rgba(139,149,165,0.7)';
+    c.textAlign = 'right';
+    c.textBaseline = 'middle';
+    for (let i = 0; i <= 4; i++) {
+      const y = padY + (chartH / 4) * i;
+      c.beginPath(); c.moveTo(padX, y); c.lineTo(cw - 8, y); c.stroke();
+      const val = Math.round(maxVal * (1 - i/4));
+      if (val > 0) c.fillText(val, padX - 6, y);
+    }
+
+    // Barlar
+    const bestIdx = values.indexOf(Math.max(...values));
+    values.forEach((v, i) => {
+      const x = padX + i * (barW + barGap) + barGap/2;
+      const h = Math.max(2, (v / maxVal) * chartH);
+      const y = ch - padBottom - h;
+      const isBest = i === bestIdx && v > 0;
+
+      // Bar gradient
+      const grad = c.createLinearGradient(0, y, 0, ch - padBottom);
+      if (isBest) {
+        grad.addColorStop(0, '#a78bfa');
+        grad.addColorStop(0.5, '#8b5cf6');
+        grad.addColorStop(1, 'rgba(139,92,246,0.15)');
+      } else {
+        grad.addColorStop(0, '#38bdf8');
+        grad.addColorStop(0.5, '#0ea5e9');
+        grad.addColorStop(1, 'rgba(14,165,233,0.15)');
+      }
+      c.fillStyle = grad;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x, y, barW, h, 6);
+      else {
+        c.moveTo(x+6, y); c.lineTo(x+barW-6, y);
+        c.quadraticCurveTo(x+barW, y, x+barW, y+6);
+        c.lineTo(x+barW, y+h); c.lineTo(x, y+h); c.lineTo(x, y+6);
+        c.quadraticCurveTo(x, y, x+6, y);
+      }
+      c.fill();
+
+      // Bar üstü parlama
+      c.fillStyle = isBest ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.2)';
+      c.beginPath();
+      if (c.roundRect) c.roundRect(x+2, y+2, barW-4, Math.min(8, h*0.25), 3);
+      c.fill();
+
+      // Değer etiketi (bar üstünde)
+      if (v > 0) {
+        c.fillStyle = isBest ? '#a78bfa' : '#38bdf8';
+        c.font = '700 8px Inter, sans-serif';
+        c.textAlign = 'center';
+        c.textBaseline = 'bottom';
+        c.fillText(v, x + barW/2, y - 2);
+      }
+
+      // X ekseni etiketi
+      c.fillStyle = 'rgba(230,236,243,0.55)';
+      c.font = '600 8px Inter, sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'top';
+      c.fillText(labels[i] || '', x + barW/2, ch - padBottom + 4);
+    });
+
+    // Alt çizgi (X ekseni)
+    c.strokeStyle = 'rgba(56,189,248,0.25)';
+    c.lineWidth = 1;
+    c.beginPath(); c.moveTo(padX, ch - padBottom + 1); c.lineTo(cw - 8, ch - padBottom + 1); c.stroke();
+  }
+
+  function drawBackground() {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    if (STATE.isNight) { grad.addColorStop(0, '#050810'); grad.addColorStop(1, '#020408'); }
+    else { grad.addColorStop(0, '#0a1420'); grad.addColorStop(1, '#050a10'); }
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(56,189,248,0.025)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const x = GRID_X + c * CELL_W, y = GRID_Y + r * CELL_H;
+      ctx.fillStyle = 'rgba(255,255,255,0.02)';
+      ctx.beginPath(); ctx.roundRect(x + 2, y + 2, CELL_W - 4, CELL_H - 4, 8); ctx.fill();
+    }
+  }
+
+  /* ============ YİYECEK ÇİZİMLERİ ============ */
+  function drawFood(x, y, bites, shake) {
+    if (STATE.currentMode === 'spor') { drawProtein(x, y, bites, shake); return; }
+    const scale = (CELL_W / 52) * (1 - bites * 0.22);
+    const sx = shake ? (Math.random()-0.5)*shake*4 : 0;
+    const sy = shake ? (Math.random()-0.5)*shake*4 : 0;
+    ctx.save(); ctx.translate(x + sx, y + sy); ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 20, 12, 4, 0, 0, Math.PI * 2); ctx.fill();
+    switch (STATE.selectedFood) {
+      case 'apple': drawAppleShape(bites); break;
+      case 'banana': drawBananaShape(bites); break;
+      case 'grape': drawGrapeShape(bites); break;
+      case 'strawberry': drawStrawberryShape(bites); break;
+      case 'broccoli': drawBroccoliShape(bites); break;
+      case 'avocado': drawAvocadoShape(bites); break;
+      case 'donut': drawDonutShape(bites); break;
+      default: drawCarrotShape(bites); break;
+    }
+    ctx.restore();
+  }
+  function drawCarrotShape(bites) {
+    if (bites === 0) {
+      ctx.fillStyle = '#2e8b2e';
+      ctx.beginPath(); ctx.ellipse(-8, -20, 5, 10, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(8, -20, 5, 10, 0.5, 0, Math.PI * 2); ctx.fill();
+      const leafGrad = ctx.createLinearGradient(0, -32, 0, -8);
+      leafGrad.addColorStop(0, '#b6f78a'); leafGrad.addColorStop(0.5, '#5fc93d'); leafGrad.addColorStop(1, '#2e8b2e');
+      ctx.fillStyle = leafGrad;
+      ctx.beginPath(); ctx.ellipse(0, -23, 6, 12, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(120,50,0,0.5)';
+    ctx.beginPath();
+    ctx.moveTo(-12, -8);
+    ctx.bezierCurveTo(-12, 8, -4, 20, 0, 22);
+    ctx.bezierCurveTo(4, 20, 12, 8, 12, -8);
+    ctx.quadraticCurveTo(0, -13, -12, -8);
+    ctx.closePath(); ctx.fill();
+    const grad = ctx.createLinearGradient(-11, -10, 11, 22);
+    grad.addColorStop(0, '#fff0a8'); grad.addColorStop(0.25, '#ffb347');
+    grad.addColorStop(0.6, '#ff8c1a'); grad.addColorStop(0.9, '#e05a00'); grad.addColorStop(1, '#a83800');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-11, -8);
+    ctx.bezierCurveTo(-11, 8, -3.5, 19.5, 0, 21.5);
+    ctx.bezierCurveTo(3.5, 19.5, 11, 8, 11, -8);
+    ctx.quadraticCurveTo(0, -12, -11, -8);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(180,90,0,0.6)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-7, -1); ctx.quadraticCurveTo(-5, 0, -3.5, -1);
+    ctx.moveTo(-6, 5); ctx.quadraticCurveTo(-4.5, 6, -3, 5);
+    ctx.moveTo(7, -1); ctx.quadraticCurveTo(5, 0, 3.5, -1);
+    ctx.moveTo(6, 5); ctx.quadraticCurveTo(4.5, 6, 3, 5);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(-5, -4, 3, 8, -0.25, 0, Math.PI * 2); ctx.fill();
+  }
+  function drawAppleShape(bites) {
+    ctx.strokeStyle = '#5d4037'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(2, -20); ctx.stroke();
+    ctx.fillStyle = '#4caf50';
+    ctx.beginPath(); ctx.ellipse(7, -17, 6, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+    const grad = ctx.createRadialGradient(-4, -4, 2, 0, 4, 24);
+    grad.addColorStop(0, '#ff7b7b'); grad.addColorStop(0.5, '#e53935'); grad.addColorStop(1, '#8b0000');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-11, -10);
+    ctx.bezierCurveTo(-14, 0, -12, 14, -5, 16);
+    ctx.quadraticCurveTo(0, 18, 5, 16);
+    ctx.bezierCurveTo(12, 14, 14, 0, 11, -10);
+    ctx.quadraticCurveTo(6, -14, 0, -12);
+    ctx.quadraticCurveTo(-6, -14, -11, -10);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(-5, -5, 3.5, 8, -0.3, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = 'rgba(245,245,230,0.95)';
+      ctx.beginPath(); ctx.arc(11, -6 + bites*3, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(200,180,150,0.5)';
+      ctx.beginPath(); ctx.arc(11, -6 + bites*3, 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawBananaShape(bites) {
+    const grad = ctx.createLinearGradient(-12, -8, 12, 18);
+    grad.addColorStop(0, '#fff59d'); grad.addColorStop(0.4, '#fdd835'); grad.addColorStop(0.8, '#f9a825'); grad.addColorStop(1, '#c17900');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-12, -8);
+    ctx.quadraticCurveTo(-17, 6, -8, 17);
+    ctx.quadraticCurveTo(2, 23, 12, 11);
+    ctx.quadraticCurveTo(6, 15, -2, 10);
+    ctx.quadraticCurveTo(-6, 2, -8, -8);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6d4c41';
+    ctx.beginPath(); ctx.ellipse(-10, -9, 3, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#4e342e';
+    ctx.beginPath(); ctx.ellipse(12, 11, 2, 2, 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.beginPath(); ctx.ellipse(-6, 2, 2, 7, 0.6, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = '#f5deb3';
+      ctx.beginPath(); ctx.arc(10, 8, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawGrapeShape(bites) {
+    const positions = [[-6,-12],[0,-14],[6,-12],[-9,-6],[-3,-8],[3,-8],[9,-6],[-6,0],[0,-2],[6,0],[-3,6],[3,6],[0,12]];
+    const count = Math.max(1, positions.length - bites * 4);
+    positions.forEach((p, i) => {
+      if (i >= count) return;
+      const grad = ctx.createRadialGradient(p[0]-2, p[1]-2, 1, p[0], p[1], 7);
+      grad.addColorStop(0, '#ce93d8'); grad.addColorStop(0.5, '#8e24aa'); grad.addColorStop(1, '#4a148c');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(p[0], p[1], 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath(); ctx.arc(p[0]-1.5, p[1]-1.7, 1.8, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.strokeStyle = '#4e342e'; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -18); ctx.lineTo(0, -13); ctx.stroke();
+    ctx.fillStyle = '#66bb6a';
+    ctx.beginPath(); ctx.ellipse(5, -19, 5.5, 2.8, -0.4, 0, Math.PI * 2); ctx.fill();
+  }
+  function drawStrawberryShape(bites) {
+    ctx.fillStyle = '#43a047';
+    for (let i = -1; i <= 1; i++) {
+      ctx.beginPath(); ctx.ellipse(i*5, -16, 4, 7, i*0.4, 0, Math.PI * 2); ctx.fill();
+    }
+    const grad = ctx.createRadialGradient(-4, -6, 2, 0, 4, 22);
+    grad.addColorStop(0, '#ff6b6b'); grad.addColorStop(0.5, '#e53935'); grad.addColorStop(1, '#b71c1c');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, -10);
+    ctx.bezierCurveTo(-15, -10, -15, 4, 0, 20);
+    ctx.bezierCurveTo(15, 4, 15, -10, 0, -10);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe082';
+    for (let i = 0; i < 10; i++) {
+      const a = i * 0.85;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*5, -2 + Math.sin(a)*6, 1.1, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath(); ctx.ellipse(-5, -5, 2.5, 6, -0.3, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = '#f8bbd0';
+      ctx.beginPath(); ctx.arc(8, 4, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawBroccoliShape(bites) {
+    ctx.fillStyle = '#7cb342';
+    ctx.beginPath();
+    ctx.moveTo(-4, 0); ctx.lineTo(4, 0); ctx.lineTo(6, 18); ctx.lineTo(-6, 18);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.beginPath();
+    ctx.moveTo(-2, 2); ctx.lineTo(0, 2); ctx.lineTo(1, 17); ctx.lineTo(-1, 17);
+    ctx.closePath(); ctx.fill();
+    const florets = [[-8,-8,7], [0,-10,8], [8,-8,7], [-6,2,6], [6,2,6], [0,0,6]];
+    florets.forEach((f, i) => {
+      if (i >= florets.length - bites) return;
+      const grad = ctx.createRadialGradient(f[0]-2, f[1]-2, 1, f[0], f[1], f[2]);
+      grad.addColorStop(0, '#a5d6a7'); grad.addColorStop(0.5, '#66bb6a'); grad.addColorStop(1, '#1b5e20');
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(f[0], f[1], f[2], 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.arc(f[0]-2, f[1]-2, 1.5, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+  function drawAvocadoShape(bites) {
+    const grad = ctx.createRadialGradient(-3, 0, 2, 0, 4, 22);
+    grad.addColorStop(0, '#7cb342'); grad.addColorStop(0.6, '#558b2f'); grad.addColorStop(1, '#1b5e20');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.ellipse(0, 4, 13, 17, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#dcedc8';
+    ctx.beginPath(); ctx.ellipse(0, 4, 10, 14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c5e1a5';
+    ctx.beginPath(); ctx.ellipse(0, 4, 8.5, 12.5, 0, 0, Math.PI * 2); ctx.fill();
+    const coreGrad = ctx.createRadialGradient(-1, 6, 1, 0, 8, 7);
+    coreGrad.addColorStop(0, '#a1887f'); coreGrad.addColorStop(0.6, '#6d4c41'); coreGrad.addColorStop(1, '#3e2723');
+    ctx.fillStyle = coreGrad;
+    ctx.beginPath(); ctx.arc(0, 8, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.arc(-1.5, 6.5, 1.5, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.15)';
+      ctx.beginPath(); ctx.arc(6, 4, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawDonutShape(bites) {
+    const grad = ctx.createRadialGradient(-4, -4, 3, 0, 4, 22);
+    grad.addColorStop(0, '#ffcc80'); grad.addColorStop(0.5, '#f57c00'); grad.addColorStop(1, '#bf360c');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, 2, 16, 0, Math.PI * 2); ctx.fill();
+    const creamGrad = ctx.createRadialGradient(-3, -3, 2, 0, 2, 14);
+    creamGrad.addColorStop(0, '#f8bbd0'); creamGrad.addColorStop(0.6, '#f48fb1'); creamGrad.addColorStop(1, '#ec407a');
+    ctx.fillStyle = creamGrad;
+    ctx.beginPath(); ctx.arc(0, 2, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#8a6a3c';
+    ctx.beginPath(); ctx.arc(0, 2, 5.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath(); ctx.arc(0, 2, 4.5, 0, Math.PI * 2); ctx.fill();
+    const sprinkles = [[-6,-4,'#ffeb3b'], [4,-6,'#4fc3f7'], [7,2,'#81c784'], [-7,4,'#ba68c8'], [-2,8,'#ff5252'], [3,7,'#fff176'], [-9,0,'#ff9800'], [8,-3,'#e91e63']];
+    sprinkles.forEach((s, i) => {
+      if (i >= sprinkles.length - bites * 2) return;
+      ctx.fillStyle = s[2];
+      ctx.beginPath(); ctx.ellipse(s[0], s[1], 2.2, 1.2, i * 0.5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.beginPath(); ctx.ellipse(-6, -6, 2.5, 4, -0.5, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath(); ctx.arc(10, -4 + bites * 2, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  function drawProtein(x, y, bites, shake) {
+    const scale = (CELL_W / 52) * (1 - bites * 0.22);
+    const sx = shake ? (Math.random()-0.5)*shake*4 : 0;
+    const sy = shake ? (Math.random()-0.5)*shake*4 : 0;
+    ctx.save(); ctx.translate(x + sx, y + sy); ctx.scale(scale, scale);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 20, 13, 4, 0, 0, Math.PI * 2); ctx.fill();
+    if (bites === 0) {
+      ctx.fillStyle = '#1c1c1c';
+      ctx.beginPath(); ctx.roundRect(-11, -21, 22, 6, 3); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath(); ctx.roundRect(-9, -20.5, 18, 1.5, 1); ctx.fill();
+    } else {
+      ctx.fillStyle = '#2e2e2e';
+      ctx.beginPath(); ctx.roundRect(-8, -17, 16, 4, 2); ctx.fill();
+    }
+    const grad = ctx.createLinearGradient(-13, -14, 13, 23);
+    grad.addColorStop(0, '#ff8a65'); grad.addColorStop(0.3, '#ff5722');
+    grad.addColorStop(0.65, '#e64a19'); grad.addColorStop(0.9, '#bf360c'); grad.addColorStop(1, '#7a1a0e');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-12, -14); ctx.lineTo(12, -14);
+    ctx.bezierCurveTo(14, 0, 14, 14, 11, 19.5);
+    ctx.quadraticCurveTo(0, 23.5, -11, 19.5);
+    ctx.bezierCurveTo(-14, 14, -14, 0, -12, -14);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.beginPath(); ctx.roundRect(-10.5, -7, 21, 16, 3); ctx.fill();
+    ctx.fillStyle = '#c0392b';
+    ctx.font = '900 7px Inter, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('WHEY', 0, -1.5);
+    ctx.fillStyle = '#333';
+    ctx.font = '900 5px Inter, sans-serif';
+    ctx.fillText('PROTEIN', 0, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(-8, -10, 2, 8, -0.2, 0, Math.PI * 2); ctx.fill();
+    if (bites > 0) {
+      ctx.fillStyle = 'rgba(40,10,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(0, -11, 8 - bites*1.2, 2.2, 0, 0, Math.PI); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ============ KARAKTER ÇİZİMİ (SVG) ============ */
+  function drawCharacter() {
+    const r = eater;
+    const scale = CELL_W / 52;
+    ctx.save(); ctx.translate(r.x, r.y);
+    const face = r.facing;
+    const hopY = Math.sin(r.hop) * 2;
+    const lean = r.mouth * 0.15;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 16, 15, 4, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.translate(0, hopY); ctx.rotate(lean * face);
+    const img = getSvgImage(STATE.selectedCharacter);
+    if (img && img.complete) {
+      const size = CELL_W * 1.3;
+      ctx.save();
+      if (face < 0) ctx.scale(-1, 1);
+      ctx.drawImage(img, -size/2, -size/2 - CELL_W*0.1, size, size);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function updateEater(dt) {
+    const dx = eater.targetX - eater.x, dy = eater.targetY - eater.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return;
+    const nx = dx / dist, ny = dy / dist;
+    const step = eater.speed * dt * 60;
+    if (dist < step) { eater.x = eater.targetX; eater.y = eater.targetY; }
+    else { eater.x += nx * step; eater.y += ny * step; }
+    eater.facing = dx >= 0 ? 1 : -1;
+    eater.hop += dt * 8;
+    eater.mouth = Math.max(0, eater.mouth - dt * 3);
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx; p.y += p.vy; p.vy += 0.12;
+      p.life -= dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+    for (const c of items) {
+      if (c.shake > 0) c.shake = Math.max(0, c.shake - dt * 3);
+    }
+  }
+  function drawScene() {
+    drawBackground();
+    items.forEach(c => { if (!c.eaten) drawFood(c.x, c.y, c.bites, c.shake); });
+    particles.forEach(p => {
+      const alpha = p.life / p.maxLife;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    });
+    drawCharacter();
+  }
+  function render(now) {
+    if (!running) { rafId = null; return; }
+    const dt = Math.min(0.05, (now - lastTime) / 1000 || 0.016);
+    lastTime = now;
+    drawScene();
+    if (!paused) {
+      updateEater(dt);
+      updateParticles(dt);
+    }
+    rafId = requestAnimationFrame(render);
+  }
+  function startRenderLoop() {
+    if (rafId != null) return;
+    lastTime = performance.now();
+    rafId = requestAnimationFrame(render);
+  }
+  function stopRenderLoop() {
+    if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const h = String(now.getHours()).padStart(2,'0');
+    const m = String(now.getMinutes()).padStart(2,'0');
+    const s = String(now.getSeconds()).padStart(2,'0');
+    if (bigClock) bigClock.textContent = h + ':' + m + ':' + s;
+    if (dateText) {
+      const dayName = DAYS[STATE.lang][now.getDay()];
+      const monthName = MONTHS[STATE.lang][now.getMonth()];
+      dateText.textContent = dayName + ', ' + now.getDate() + ' ' + monthName + ' ' + now.getFullYear();
+    }
+  }
+  function updateDate() { updateClock(); }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  function initEvents() {
+    setTimeout(() => { if (splashScreen) splashScreen.classList.add('hide'); }, 1400);
+
+    if (backBtn) backBtn.addEventListener('click', () => {
+      if (running) {
+        if (confirm(STATE.lang === 'tr' ? 'Seansı yarım bırakmak istediğine emin misin?' : 'Abandon session?')) {
+          endGame(false);
+        }
+      } else {
+        AudioEngine.beep(400, 0.08);
+      }
+    });
+
+    if (pauseBtn) pauseBtn.addEventListener('click', () => {
+      if (!running) return;
+      paused = !paused;
+      if (paused) {
+        pauseRemaining = (endTimestamp - Date.now()) / 1000;
+        pauseStartedAt = Date.now();
+        pauseBtn.textContent = '▶';
+        AudioEngine.stopAmbient();
+      } else {
+        const now = Date.now();
+        const pauseDuration = pauseStartedAt ? (now - pauseStartedAt) : 0;
+        endTimestamp = now + pauseRemaining * 1000;
+        nextBiteTime += pauseDuration;
+        sessionStartedAt += pauseDuration;
+        pauseStartedAt = 0;
+        pauseBtn.textContent = '⏸';
+        AudioEngine.startAmbient(STATE.ambient);
+      }
+    });
+
+    if (fullscreenBtn) fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        gameWrap.requestFullscreen && gameWrap.requestFullscreen().catch(()=>{});
+        gameWrap.classList.add('fullscreen');
+        resizeCanvas();
+      } else {
+        document.exitFullscreen && document.exitFullscreen().catch(()=>{});
+        gameWrap.classList.remove('fullscreen');
+        resizeCanvas();
+      }
+    });
+
+    if (nightBtn) nightBtn.addEventListener('click', () => {
+      STATE.isNight = !STATE.isNight;
+      document.body.classList.toggle('night', STATE.isNight);
+      if (nightToggle) nightToggle.classList.toggle('on', STATE.isNight);
+      saveState();
+    });
+
+    if (settingsBtn) settingsBtn.addEventListener('click', () => {
+      if (settingsModal) settingsModal.classList.add('show');
+      // Firebase config input doldur
+      if (firebaseConfigInput) {
+        try {
+          const s = localStorage.getItem('firebaseConfig');
+          if (s) firebaseConfigInput.value = s;
+        } catch(e) {}
+      }
+    });
+    if (settingsClose) settingsClose.addEventListener('click', () => {
+      if (settingsModal) settingsModal.classList.remove('show');
+    });
+
+    if (firebaseSaveBtn) firebaseSaveBtn.addEventListener('click', () => {
+      if (!firebaseResult) return;
+      firebaseResult.style.display = 'block';
+      try {
+        const raw = (firebaseConfigInput.value || '').trim();
+        if (!raw) { throw new Error('Boş'); }
+        const cfg = JSON.parse(raw);
+        if (!cfg.apiKey || !cfg.databaseURL) { throw new Error('apiKey ve databaseURL gerekli'); }
+        localStorage.setItem('firebaseConfig', JSON.stringify(cfg));
+        const ok = initFirebase(cfg);
+        if (ok) {
+          firebaseResult.textContent = '✅ Kaydedildi ve bağlanıldı!';
+          firebaseResult.style.background = 'rgba(76,175,80,.1)';
+          firebaseResult.style.color = '#4caf50';
+          Online.reinit();
+        } else {
+          firebaseResult.textContent = '❌ Bağlanılamadı';
+          firebaseResult.style.background = 'rgba(244,67,54,.1)';
+          firebaseResult.style.color = '#f44336';
+        }
+      } catch(e) {
+        firebaseResult.textContent = '❌ Geçersiz JSON: ' + e.message;
+        firebaseResult.style.background = 'rgba(244,67,54,.1)';
+        firebaseResult.style.color = '#f44336';
+      }
+    });
+
+    if (privacyRow) privacyRow.addEventListener('click', () => {
+      if (privacyModal) privacyModal.classList.add('show');
+    });
+    if (privacyClose) privacyClose.addEventListener('click', () => {
+      if (privacyModal) privacyModal.classList.remove('show');
+    });
+
+    if (vibrationToggle) vibrationToggle.addEventListener('click', () => {
+      STATE.vibrationOn = !STATE.vibrationOn;
+      vibrationToggle.classList.toggle('on', STATE.vibrationOn);
+      saveState();
+    });
+    if (nightToggle) nightToggle.addEventListener('click', () => {
+      STATE.isNight = !STATE.isNight;
+      nightToggle.classList.toggle('on', STATE.isNight);
+      document.body.classList.toggle('night', STATE.isNight);
+      saveState();
+    });
+
+    if (soundSlider) soundSlider.addEventListener('input', () => {
+      STATE.soundLevel = parseInt(soundSlider.value, 10);
+      AudioEngine.setSfx(STATE.soundLevel);
+      saveState();
+    });
+    if (musicSlider) musicSlider.addEventListener('input', () => {
+      STATE.musicLevel = parseInt(musicSlider.value, 10);
+      AudioEngine.setMusic(STATE.musicLevel);
+      saveState();
+    });
+
+    if (shortBreakInput) shortBreakInput.addEventListener('change', () => {
+      STATE.shortBreak = Math.max(1, Math.min(60, parseInt(shortBreakInput.value, 10) || 5));
+      shortBreakInput.value = STATE.shortBreak;
+      saveState();
+    });
+    if (longBreakInput) longBreakInput.addEventListener('change', () => {
+      STATE.longBreak = Math.max(1, Math.min(60, parseInt(longBreakInput.value, 10) || 15));
+      longBreakInput.value = STATE.longBreak;
+      saveState();
+    });
+    if (roundsInput) roundsInput.addEventListener('change', () => {
+      STATE.rounds = Math.max(1, Math.min(8, parseInt(roundsInput.value, 10) || 4));
+      roundsInput.value = STATE.rounds;
+      saveState();
+    });
+
+    if (aiProvider) aiProvider.addEventListener('change', () => {
+      STATE.aiProvider = aiProvider.value;
+      const show = STATE.aiProvider !== 'none';
+      if (aiProxyUrl) aiProxyUrl.style.display = show ? 'block' : 'none';
+      if (aiHint) aiHint.style.display = show ? 'block' : 'none';
+      if (aiWarn) aiWarn.style.display = show ? 'block' : 'none';
+      if (aiTestBtn) aiTestBtn.style.display = show ? 'block' : 'none';
+      saveState();
+      updateStats();
+    });
+    if (aiProxyUrl) aiProxyUrl.addEventListener('input', () => {
+      STATE.aiProxyUrl = aiProxyUrl.value;
+      saveState();
+      updateStats();
+    });
+    if (aiTestBtn) aiTestBtn.addEventListener('click', async () => {
+      if (!aiResult) return;
+      aiResult.style.display = 'block';
+      aiResult.textContent = '⏳ Test ediliyor...';
+      aiResult.style.background = 'rgba(56,189,248,.1)';
+      aiResult.style.color = '#38bdf8';
+      const res = await AIClient.chat('Merhaba, kısa bir test mesajı. Sadece "Merhaba!" de.', null);
+      if (res.ok) {
+        aiResult.textContent = '✅ ' + res.text;
+        aiResult.style.background = 'rgba(76,175,80,.1)';
+        aiResult.style.color = '#4caf50';
+      } else {
+        aiResult.textContent = '❌ ' + (res.error || 'Hata');
+        aiResult.style.background = 'rgba(244,67,54,.1)';
+        aiResult.style.color = '#f44336';
+      }
+    });
+
+    if (chartTabs) {
+      chartTabs.querySelectorAll('.chart-tab').forEach(tb => {
+        tb.addEventListener('click', () => {
+          chartTabs.querySelectorAll('.chart-tab').forEach(x => x.classList.remove('active'));
+          tb.classList.add('active');
+          STATE.chartPeriod = tb.dataset.period;
+          saveState();
+          drawChart();
+        });
+      });
+    }
+
+    if (characterBox) characterBox.addEventListener('click', () => {
+      buildCharacterGrid();
+      characterModal.classList.add('show');
+    });
+    if (characterClose) characterClose.addEventListener('click', () => characterModal.classList.remove('show'));
+    if (foodBox) foodBox.addEventListener('click', () => {
+      buildFoodGrid();
+      foodModal.classList.add('show');
+    });
+    if (foodClose) foodClose.addEventListener('click', () => foodModal.classList.remove('show'));
+
+    if (proBanner) proBanner.addEventListener('click', () => {
+      proModal.classList.add('show');
+      if (STATE.isPro) {
+        proBuyBtn.disabled = true;
+        proBuyBtn.textContent = t('proStatusOwned');
+        proStatus.textContent = t('proStatusAllOpen');
+      } else {
+        proBuyBtn.disabled = false;
+        proBuyBtn.textContent = t('proBuy');
+        proStatus.textContent = '';
+      }
+    });
+    if (proClose) proClose.addEventListener('click', () => proModal.classList.remove('show'));
+    if (proBuyBtn) proBuyBtn.addEventListener('click', async () => {
+      if (STATE.isPro) return;
+      if (!IAP.available()) {
+        proStatus.textContent = '📱 Satın alma yalnızca Android uygulamasında kullanılabilir.';
+        proStatus.style.color = '#f44336';
+        return;
+      }
+      proStatus.textContent = t('proBuyProcessing');
+      proStatus.style.color = '#e2b341';
+      const res = await IAP.buyPro();
+      if (res.ok) {
+        STATE.isPro = true; saveState(); updateProBanner(); applyTheme(STATE.currentMode);
+        proStatus.textContent = t('proStatusActive');
+        proStatus.style.color = '#4caf50';
+        proBuyBtn.disabled = true;
+        proBuyBtn.textContent = t('proStatusOwned');
+        setTimeout(() => { proModal.classList.remove('show'); }, 1500);
+      } else {
+        proStatus.textContent = '❌ ' + (res.reason || 'Hata');
+        proStatus.style.color = '#f44336';
+      }
+    });
+    if (proRestoreBtn) proRestoreBtn.addEventListener('click', async () => {
+      if (!IAP.available()) {
+        proStatus.textContent = '📱 Geri yükleme yalnızca Android uygulamasında kullanılabilir.';
+        proStatus.style.color = '#f44336';
+        return;
+      }
+      proStatus.textContent = '⏳ Geri yükleniyor...';
+      proStatus.style.color = '#38bdf8';
+      const res = await IAP.restore();
+      if (res.ok) {
+        STATE.isPro = true; saveState(); updateProBanner(); applyTheme(STATE.currentMode);
+        proStatus.textContent = t('proStatusActive');
+        proStatus.style.color = '#4caf50';
+      } else {
+        proStatus.textContent = '❌ ' + (res.reason || 'Hata');
+        proStatus.style.color = '#f44336';
+      }
+    });
+
+    if (againBtn) againBtn.addEventListener('click', () => {
+      overlay.style.display = 'none';
+      mainScreen.style.display = 'flex';
+      centerTimer.classList.remove('show');
+      roundInfo.classList.remove('show');
+      AudioEngine.stopAmbient();
+      updateStats();
+      drawChart();
+      refreshAIMessage(null);
+      pauseBtn.style.display = 'none';
+      if (resultImg) resultImg.style.display = 'none';
+      stopRenderLoop();
+      items = [];
+      particles = [];
+      drawScene();
+    });
+
+    if (shareBtn) shareBtn.addEventListener('click', shareSummary);
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyTheme(btn.dataset.mode);
+        saveState();
+        drawChart();
+      });
+    });
+
+    window.addEventListener('resize', () => { resizeCanvas(); drawChart(); if (!running) drawScene(); });
+
+    if (STATE.isNight) {
+      document.body.classList.add('night');
+      if (nightToggle) nightToggle.classList.add('on');
+    }
+    if (vibrationToggle) vibrationToggle.classList.toggle('on', STATE.vibrationOn);
+    if (soundSlider) soundSlider.value = STATE.soundLevel;
+    if (musicSlider) musicSlider.value = STATE.musicLevel;
+    if (shortBreakInput) shortBreakInput.value = STATE.shortBreak;
+    if (longBreakInput) longBreakInput.value = STATE.longBreak;
+    if (roundsInput) roundsInput.value = STATE.rounds;
+    if (aiProvider) {
+      aiProvider.value = STATE.aiProvider;
+      const show = STATE.aiProvider !== 'none';
+      if (aiProxyUrl) { aiProxyUrl.style.display = show ? 'block' : 'none'; aiProxyUrl.value = STATE.aiProxyUrl; }
+      if (aiHint) aiHint.style.display = show ? 'block' : 'none';
+      if (aiWarn) aiWarn.style.display = show ? 'block' : 'none';
+      if (aiTestBtn) aiTestBtn.style.display = show ? 'block' : 'none';
+    }
+
+    const ch = CHARACTERS.find(c => c.id === STATE.selectedCharacter) || CHARACTERS[0];
+    if (characterValue) characterValue.textContent = ch.icon;
+    const fd = FOODS.find(f => f.id === STATE.selectedFood) || FOODS[0];
+    if (foodValue) foodValue.textContent = fd.icon;
+    if (sessionNote) sessionNote.value = STATE.sessionNote;
+    if (sessionNote) sessionNote.addEventListener('input', () => {
+      STATE.sessionNote = sessionNote.value;
+      saveState();
+    });
+
+    updateProBanner();
+    updateStats();
+  }
+
+  function buildCharacterGrid() {
+    characterGrid.innerHTML = '';
+    CHARACTERS.forEach(c => {
+      const locked = c.pro && !STATE.isPro;
+      const div = document.createElement('div');
+      div.className = 'modal-item' + (c.id === STATE.selectedCharacter ? ' selected' : '') + (locked ? ' locked' : '');
+      div.innerHTML = '<div class="mi-icon">' + c.icon + '</div><div class="mi-name">' + getCharName(c) + '</div>'
+        + '<div style="font-size:7px;color:#8b95a5;margin-top:2px;line-height:1.2;">' + (CHAR_DESC[c.id] || '') + '</div>';
+      div.addEventListener('click', () => {
+        if (locked) return;
+        STATE.selectedCharacter = c.id;
+        characterValue.textContent = c.icon;
+        saveState();
+        characterModal.classList.remove('show');
+      });
+      characterGrid.appendChild(div);
+    });
+  }
+  function buildFoodGrid() {
+    foodGrid.innerHTML = '';
+    FOODS.forEach(f => {
+      const locked = f.pro && !STATE.isPro;
+      const div = document.createElement('div');
+      div.className = 'modal-item' + (f.id === STATE.selectedFood ? ' selected' : '') + (locked ? ' locked' : '');
+      div.innerHTML = '<div class="mi-icon">' + f.icon + '</div><div class="mi-name">' + getFoodName(f) + '</div>'
+        + '<div style="font-size:7px;color:#8b95a5;margin-top:2px;line-height:1.2;">' + (FOOD_DESC[f.id] || '') + '</div>';
+      div.addEventListener('click', () => {
+        if (locked) return;
+        STATE.selectedFood = f.id;
+        foodValue.textContent = f.icon;
+        saveState();
+        foodModal.classList.remove('show');
+      });
+      foodGrid.appendChild(div);
+    });
+  }
+
+  loadState();
+  loadFirebaseConfigFromStorage();
+  resizeCanvas();
+  applyLanguage();
+  updateProBanner();
+  initEvents();
+  drawChart();
+  refreshAIMessage(null);
+  Online.init();
+  pauseBtn.style.display = 'none';
+  drawScene();
+
+  setInterval(() => {
+    if (!running) refreshAIMessage(null);
+  }, 5 * 60 * 1000);
+
+})();
+</script>
+</body>
+</html>
